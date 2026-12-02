@@ -24,8 +24,13 @@ bad() { printf '  \033[31m✘\033[0m %s\n' "$1"; FAIL=$((FAIL+1)); }
 
 entries="$(unzip -l "$ZIP" | awk 'NR>3 && NF>=4 {print $4}')"
 count="$(printf '%s\n' "$entries" | grep -c . || true)"
-has() { printf '%s\n' "$entries" | grep -q "$1"; }
-hasnot() { ! printf '%s\n' "$entries" | grep -qE "$1"; }
+# Herestrings instead of printf|grep pipelines: with `set -o pipefail`, a
+# `printf | grep -q` pipeline intermittently returns 141 (SIGPIPE) when grep
+# exits on first match while printf is still writing a large entry list —
+# a ~12% flake that surfaced as false "MISSING" reports. grep on a
+# herestring has no left-side process, so the race cannot occur.
+has() { grep -q "$1" <<< "$entries"; }
+hasnot() { ! grep -qE "$1" <<< "$entries"; }
 
 echo "Verifying: $ZIP ($count entries, $(du -h "$ZIP" | cut -f1))"
 

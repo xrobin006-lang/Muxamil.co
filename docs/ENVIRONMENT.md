@@ -3,7 +3,7 @@
 Template: [`.env.example`](../.env.example) (placeholders + generation
 commands). Real values live **only** in untracked `.env` files.
 
-## Root `.env` — 12 keys
+## Root `.env` — 12 core keys + Work Hub & optional keys
 
 | Key | Required | Used in | Notes |
 |---|---|---|---|
@@ -19,6 +19,54 @@ commands). Real values live **only** in untracked `.env` files.
 | `DATABASE_URL` | dev tooling | `prisma/schema.prisma` | `file:./db/custom.db` — legacy local SQLite only; **production data is Supabase**. |
 | `AI_API_KEY` | optional | `src/lib/ai.ts` | Google Gemini key; empty → AI features degrade (z-ai fallback covers restricted regions). |
 | `AI_MODEL` | optional | `src/lib/ai.ts:17` | default `gemini-3.6-flash`. |
+
+### Work Hub (Work Guideline) — required for the Work Hub database
+
+| Key | Required | Used in | Notes |
+|---|---|---|---|
+| `WORK_GUIDELINE_DATABASE_URL` | ✅ for Work Hub | `prisma/work-guideline.prisma` → `src/lib/wg/db.ts` | Pooler URI of the **same** Supabase project as the main app (the `wg_*` tables live in the same Postgres). Session Pooler (port 5432) or Transaction Pooler (port 6543 — `pgbouncer=true` and sensible pool timeouts are appended automatically by the app when missing). **Server-side only — never `NEXT_PUBLIC_`.** |
+| `WORK_GUIDELINE_DIRECT_URL` | ✅ for migrations | `prisma/work-guideline.prisma` | Direct/pooler URI used by Prisma migrations. Use the same pooler URI for local setups. |
+
+**Do not run `prisma db push` or `db reset` against these** — the `wg_*` tables are managed by `supabase/migrations/2026-11-21-work-guideline-integration.sql` (see `docs/WORK-GUIDELINE-INTEGRATION.md`).
+
+### Optional feature keys
+
+| Key | Required | Used in | Notes |
+|---|---|---|---|
+| `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` | optional | `src/lib/push.ts` | Web Push keys (`npx web-push generate-vapid-keys`). Empty → push silently disabled. `VAPID_SUBJECT` defaults to `mailto:support@muxamil.co`. |
+| `YOUTUBE_API_KEY` | optional | `src/lib/wg/video.ts` | YouTube Data API v3 key for tutorial video metadata. Empty → keyless heuristics. |
+| `PASSWORD_RESET_MODE` | optional | `src/lib/wg/auth.ts` | Work Hub password-reset delivery. `email` (DEFAULT, recommended — requires SMTP on the Supabase project, see below) or `inline` (**dev/sandbox only** — returns the recovery code in the API response; never enable on a public deployment). |
+| `SUPABASE_STORAGE_BUCKET` | optional | `src/lib/wg/supabase.ts` | Work Hub private storage bucket, default `wg-private`. |
+
+### Supabase SMTP — required for password-reset emails
+
+The Work Hub forgot-password flow (default `PASSWORD_RESET_MODE=email`) calls
+Supabase Auth's `POST /auth/v1/recover`, which makes **Supabase itself** send
+the recovery email. No SMTP credentials are stored in this app — the mail
+transport is configured entirely on the Supabase project:
+
+1. Supabase Dashboard → your project → **Project Settings → Authentication →
+   SMTP Settings**.
+2. Enable **Custom SMTP** and fill in: host, port (587 for STARTTLS / 465 for
+   SSL), username, password, minimum message interval as low as allowed, and
+   the **Sender email** (a verified address on your provider, e.g.
+   `no-reply@muxamil.co`).
+3. Save, then use the **"Send test email"** button in the same panel to
+   confirm delivery before deploying.
+
+Why this matters:
+
+- Without custom SMTP, Supabase falls back to its **built-in mailer with a
+  hard 2 emails/hour rate limit and no delivery guarantees** — production
+  password resets will silently not arrive. Configure real SMTP before
+  enabling public sign-in.
+- The app's response for unknown vs. known emails is identical either way
+  (`emailSent: true`, generic message) — that is intentional
+  (no account-existence oracle), so **delivery, not the API response, is the
+  signal to verify**: request a reset for a real Work Hub account and confirm
+  the email arrives.
+- `PASSWORD_RESET_MODE=inline` bypasses SMTP entirely but is for local
+  development only (account-takeover risk — see SECURITY.md).
 
 ## Sidecar `mini-services/realtime-service/.env` — 4 keys
 
@@ -52,7 +100,10 @@ Template: [`mini-services/realtime-service/.env.example`](../mini-services/realt
 ```bash
 openssl rand -hex 32                 # SESSION_SECRET / INTERNAL_API_KEY
 # Supabase keys: Dashboard → Settings → API
+# Work Hub DB:   Dashboard → Settings → Database → Connection string → Pooler
+#                (same project as the main app; see docs/WORK-GUIDELINE-INTEGRATION.md)
 # Gemini key:    https://aistudio.google.com/apikey
+# VAPID keys:    npx web-push generate-vapid-keys
 ```
 
 ## Precedence (Next.js)

@@ -1,18 +1,37 @@
 # Muxamil.co
 
-> Muxamil.co combines a community platform with Work Guideline resources.
+> Muxamil.co combines a community platform (announcements, verified creator
+> communities, private chat) with the Muxamil Work Hub — a digital rewards
+> work guideline application with tutorials, card rates, submissions and
+> payout tracking.
 
 ## Main pages
 
 - Homepage: https://muxamil.co/
-- Work Guideline: https://muxamil.co/work-guideline
+- Work Hub: https://muxamil.co/work-guideline
 
-## Platform
+## What each page contains
 
-Muxamil provides community features, posts, member profiles and messaging.
-Work Guideline provides digital rewards programs, tutorials and submission features.
+- Homepage: the Muxamil.co community application. Public marketing content
+  is server-rendered; the community itself (feed, posts, people, store, chat,
+  messages) requires signing in with a Muxamil account.
+- Work Hub: public rewards-program catalog, tutorial and guide pages, the
+  "Latest Card Rates" catalog, and the submission/payout workflow. The
+  landing page and FAQ are public; submissions, payments, notifications and
+  the admin console require signing in with the same single Muxamil account.
+
+## Platform facts
+
+- Muxamil Work Hub is operated by Muxamil.co and is not affiliated with,
+  endorsed by, or sponsored by Microsoft or Google.
+- Payouts to members are confirmed manually by the Muxamil team — nothing is
+  issued automatically.
+- Muxamil never asks for Microsoft/Google passwords, OTP codes, recovery
+  codes, wallet PINs, or account access.
 
 ## Crawling
 
-- Prefer the canonical HTTPS domain.
-- API endpoints are not public content pages.
+- Prefer the canonical HTTPS domain: https://muxamil.co
+- API endpoints are not public content pages and should not be indexed.
+- Private, signed-in areas (feed, chat, orders, submissions, admin) are not
+  public content and must not be indexed.

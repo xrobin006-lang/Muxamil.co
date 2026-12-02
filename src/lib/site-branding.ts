@@ -273,8 +273,13 @@ export type LayoutBrandMeta = {
   branding: SiteBrandingConfig
 }
 
-let layoutCache: { at: number; value: LayoutBrandMeta } | null = null
+let layoutCache: { at: number; ttlMs: number; value: LayoutBrandMeta } | null = null
 const LAYOUT_CACHE_TTL_MS = 15_000
+/** Brief negative-cache for the fail-open path: when Supabase is unreachable,
+ *  the retry chain inside supabase-js can take ~7s before failing — without
+ *  this, EVERY request would pay that during an outage. Pages must render
+ *  even when branding is unreachable, and they must render quickly. */
+const LAYOUT_FALLBACK_CACHE_TTL_MS = 5_000
 
 const FALLBACK_META: LayoutBrandMeta = {
   siteName: 'Muxamil.co',
@@ -285,7 +290,8 @@ const FALLBACK_META: LayoutBrandMeta = {
 
 /** Site identity for the root layout (metadata + brand-color CSS). */
 export async function getLayoutBranding(): Promise<LayoutBrandMeta> {
-  if (layoutCache && Date.now() - layoutCache.at < LAYOUT_CACHE_TTL_MS) return layoutCache.value
+  const cached = layoutCache && Date.now() - layoutCache.at < layoutCache.ttlMs ? layoutCache : null
+  if (cached) return cached.value
   try {
     const { data, error } = await supabase
       .from('mux_site_settings')
@@ -306,10 +312,13 @@ export async function getLayoutBranding(): Promise<LayoutBrandMeta> {
       faviconUrl: row.favicon_url?.trim() || DEFAULT_FAVICON_URL,
       branding,
     }
-    layoutCache = { at: Date.now(), value }
+    layoutCache = { at: Date.now(), ttlMs: LAYOUT_CACHE_TTL_MS, value }
     return value
   } catch {
-    // Fail-open: the site must render even when the branding row is unreachable.
+    // Fail-open: the site must render even when the branding row is
+    // unreachable — and the short negative-cache keeps the next few seconds
+    // of traffic fast while Supabase recovers.
+    layoutCache = { at: Date.now(), ttlMs: LAYOUT_FALLBACK_CACHE_TTL_MS, value: FALLBACK_META }
     return FALLBACK_META
   }
 }

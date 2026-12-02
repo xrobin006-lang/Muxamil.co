@@ -31,8 +31,12 @@ WORK_GUIDELINE_DIRECT_URL="postgresql://..."
 
 In Supabase Dashboard → Project Settings → Database → Connection string:
 
-- Set `WORK_GUIDELINE_DATABASE_URL` to the **Transaction Pooler** connection string for the Muxamil project (the runtime URL). Add `?pgbouncer=true` if it is not already present.
+- Set `WORK_GUIDELINE_DATABASE_URL` to a **Pooler** connection string for the Muxamil project (the runtime URL). Either works:
+  - **Transaction Pooler** (port 6543) — recommended for serverless/multi-instance deployments; `?pgbouncer=true` and connection timeouts are appended automatically by the app when missing.
+  - **Session Pooler** (port 5432) — fine for the single-process standalone deployment; keep `connection_limit` small (the app sets sensible pool timeouts automatically).
 - Set `WORK_GUIDELINE_DIRECT_URL` to the project's **Direct connection** string for Prisma tooling. If your deployment network cannot reach the direct endpoint, use the **Session Pooler** connection string for this variable instead.
+
+The application normalizes `WORK_GUIDELINE_DATABASE_URL` at client creation: `pgbouncer=true` is appended for Transaction Pooler URLs (required for Prisma with server-side transaction pooling), and `connect_timeout`/`pool_timeout` defaults are applied when not explicitly set. This — plus the 15s public-catalog cache and single retry on transient connection errors — addresses the intermittent "Internal server error. Please try again." previously seen on the Work & Tutorials page.
 
 Use connection strings shown by the existing Muxamil project only; do not copy values from another Supabase project. URL-encode special characters in the database password.
 

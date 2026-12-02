@@ -689,12 +689,13 @@
  * (Guide Notes Management feature — Task R-f)
  * ------------------------------------------------------------------------ */
 
-/* Nastaliq stack for Urdu runs. The webfont is loaded via <link> in the root
- * layout and degrades gracefully to the platform sans when unavailable.
- * Glyph-level fallback keeps Latin/digits inside mixed lines in the
- * platform font — only the Arabic-script glyphs use Nastaliq. */
+/* Nastaliq stack for Urdu runs. The webfont is self-hosted via next/font in
+ * the root layout (the --font-nastaliq-web variable — no render-blocking
+ * CDN stylesheet) and degrades gracefully to the platform sans when
+ * unavailable. Glyph-level fallback keeps Latin/digits inside mixed lines in
+ * the platform font — only the Arabic-script glyphs use Nastaliq. */
 .wg-root {
-  --font-nastaliq: "Noto Nastaliq Urdu", "Urdu Typesetting", "Jameel Noori Nastaleeq", serif;
+  --font-nastaliq: var(--font-nastaliq-web), "Noto Nastaliq Urdu", "Urdu Typesetting", "Jameel Noori Nastaleeq", serif;
 }
 
 .wg-root .guide-urdu{

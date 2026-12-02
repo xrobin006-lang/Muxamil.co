@@ -3,7 +3,8 @@ import { db } from "@/lib/wg/db";
 import { ApiError, handle, ok, requireAdmin, sanitizeText } from "@/lib/wg/api";
 import { saveUpload } from "@/lib/wg/uploads";
 import { logAudit } from "@/lib/wg/notify";
-import { fetchVideoMeta, inspectVideoLink, isValidAspectRatio, ratioLabel, videoUrlValidationError, DETECTION_SOURCE_LABELS, type DetectionSource } from "@/lib/wg/video";
+import { isValidAspectRatio, ratioLabel, videoUrlValidationError } from "@/lib/wg/video";
+import { fetchVideoMeta, inspectVideoLink, DETECTION_SOURCE_LABELS, type DetectionSource } from "@/lib/wg/video-diag";
 
 export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   return handle(async () => {
