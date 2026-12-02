@@ -63,9 +63,31 @@ const SECURITY_HEADERS = [
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  outputFileTracingExcludes: {
+    "/*": [
+      "./db/**/*",
+      "./upload/**/*",
+      "./docs/**/*",
+      "./scripts/**/*",
+      "./supabase/**/*",
+      "./mini-services/**/*",
+    ],
+    "next-server": [
+      "./db/**/*",
+      "./upload/**/*",
+      "./docs/**/*",
+      "./scripts/**/*",
+      "./supabase/**/*",
+      "./mini-services/**/*",
+    ],
+  },
   reactStrictMode: false,
   // Never advertise the framework (reconnaissance hygiene).
   poweredByHeader: false,
+  // Development-only: allow the sandbox/preview origin to load /_next/*
+  // assets (Next.js 16 requires explicit opt-in for cross-origin dev
+  // resources). Unused in production builds.
+  allowedDevOrigins: ["*.space-z.ai"],
   // Never emit browser source maps in production — they ship the full,
   // unminified source tree to every visitor.
   productionBrowserSourceMaps: false,

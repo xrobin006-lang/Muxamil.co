@@ -9,12 +9,14 @@ import { checkRateLimit } from "@/lib/wg/rate-limit";
  * Password reset requests.
  *
  * Delivery mode is controlled by PASSWORD_RESET_MODE:
- *  - "inline" (default): the Supabase project has no SMTP configured, so the
- *    one-time recovery code is returned to the requester directly instead of
- *    pretending an email was sent.
- *  - "email": Supabase itself sends the recovery link (requires SMTP to be
- *    configured on the Supabase project); the response never reveals whether
- *    the account exists.
+ *  - "email" (DEFAULT, also when unset): Supabase itself sends the recovery
+ *    link (requires SMTP to be configured on the Supabase project); the
+ *    response never reveals whether the account exists.
+ *  - "inline" (EXPLICIT OPT-IN, local development / private sandbox ONLY):
+ *    the one-time recovery code is returned to the requester directly. This
+ *    must never be enabled on a public deployment — anyone who knows a
+ *    victim's email could otherwise take the account over, which is why it
+ *    is no longer the default.
  */
 export async function POST(req: NextRequest) {
   return handle(async () => {

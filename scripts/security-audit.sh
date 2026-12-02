@@ -54,7 +54,11 @@ if grep -qE "replace-with" .env.example; then
 fi
 
 echo "B. Secret-pattern scan of source tree"
+# !scripts/security-audit.sh: this script's own pattern literals would
+# otherwise self-match (the scan would report its own -e arguments as
+# "hardcoded secrets" on every run).
 if rg -n --no-heading -g '!node_modules' -g '!.next' -g '!*.lock' \
+     -g '!scripts/security-audit.sh' \
      -e 'eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,}\.' \
      -e 'sk-[A-Za-z0-9]{20,}' \
      -e 'AIza[0-9A-Za-z_-]{30,}' \
