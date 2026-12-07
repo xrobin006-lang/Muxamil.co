@@ -32,7 +32,7 @@ const CSP = [
   "media-src 'self' blob: https://*.supabase.co",
   `connect-src 'self' https://*.supabase.co wss:${isDev ? " ws:" : ""}`,
   "font-src 'self' data: https://fonts.gstatic.com",
-  "frame-src https://www.youtube-nocookie.com https://player.vimeo.com",
+  "frame-src https://www.youtube-nocookie.com https://player.vimeo.com https://www.facebook.com",
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",
