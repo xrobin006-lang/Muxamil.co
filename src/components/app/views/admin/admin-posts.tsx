@@ -943,7 +943,7 @@ export default function AdminPosts() {
 
             <div className="space-y-2">
               <Label htmlFor="post-link" className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <Link2 className="h-3.5 w-3.5" aria-hidden="true" /> Link (optional)
+                <Link2 className="h-3.5 w-3.5" aria-hidden="true" /> Link or Video URL (optional)
               </Label>
               <Input
                 id="post-link"
@@ -958,11 +958,13 @@ export default function AdminPosts() {
                   const trimmed = linkUrl.trim()
                   if (trimmed && !isValidHttpUrl(trimmed)) setLinkError('The link must be a valid http(s) URL.')
                 }}
-                placeholder="https://example.com/article"
+                placeholder="https://youtube.com/watch?v=... or https://example.com"
                 dir="ltr"
                 aria-invalid={!!linkError}
               />
               {linkError && <p className="text-xs text-destructive" role="alert">{linkError}</p>}
+              <p className="text-[11px] text-muted-foreground">YouTube, Facebook or Vimeo links play inside the post when the provider supports embedding.</p>
+              <p className="text-[11px] text-muted-foreground">For Facebook/Vimeo or a custom cover, attach an image to this post; the first image is used as the video thumbnail.</p>
             </div>
 
             {/* CTA buttons */}
@@ -1506,7 +1508,7 @@ export default function AdminPosts() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="edit-link" className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <Link2 className="h-3.5 w-3.5" aria-hidden="true" /> Link
+                <Link2 className="h-3.5 w-3.5" aria-hidden="true" /> Link or Video URL
               </Label>
               <Input
                 id="edit-link"
@@ -1514,7 +1516,7 @@ export default function AdminPosts() {
                 inputMode="url"
                 value={editLinkUrl}
                 onChange={(e) => setEditLinkUrl(e.target.value)}
-                placeholder="https://example.com/article"
+                placeholder="https://youtube.com/watch?v=... or https://example.com"
                 dir="ltr"
               />
             </div>

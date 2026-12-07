@@ -96,6 +96,7 @@ const AdminViewLoading = () => (
 const AdminDashboard = dynamic(() => import('./views/admin/admin-dashboard'), { ssr: false, loading: AdminViewLoading })
 const AdminUsers = dynamic(() => import('./views/admin/admin-users'), { ssr: false, loading: AdminViewLoading })
 const AdminPosts = dynamic(() => import('./views/admin/admin-posts'), { ssr: false, loading: AdminViewLoading })
+const AdminFeatureContent = dynamic(() => import('./views/admin/admin-feature-content'), { ssr: false, loading: AdminViewLoading })
 const AdminApprovals = dynamic(() => import('./views/admin/admin-approvals'), { ssr: false, loading: AdminViewLoading })
 const AdminCommunities = dynamic(() => import('./views/admin/admin-communities'), { ssr: false, loading: AdminViewLoading })
 const AdminMessages = dynamic(() => import('./views/admin/admin-messages'), { ssr: false, loading: AdminViewLoading })
@@ -170,6 +171,7 @@ const ADMIN_NAV_GROUPS: NavGroup[] = [
     label: 'Content',
     items: [
       { label: 'Official Posts', icon: FileText, view: { name: 'admin-posts' } },
+      { label: 'Website Tutorials & Status', icon: BookOpen, view: { name: 'admin-feature-content' } },
       { label: 'Categories', icon: Tags, view: { name: 'admin-categories' } },
       { label: 'Projects', icon: FolderKanban, view: { name: 'admin-projects' } },
       { label: 'CTA Buttons', icon: Link2, view: { name: 'admin-links' } },
@@ -264,6 +266,7 @@ const VIEW_TITLES: Record<string, string> = {
   'admin-dashboard': 'Dashboard',
   'admin-users': 'Users',
   'admin-posts': 'Official Posts',
+  'admin-feature-content': 'Website Tutorials & Status',
   'admin-categories': 'Categories',
   'admin-projects': 'Projects',
   'admin-store': 'Store',
@@ -899,6 +902,8 @@ function CurrentView() {
       return <AdminUsers initialFilter={view.filter} />
     case 'admin-posts':
       return <AdminPosts />
+    case 'admin-feature-content':
+      return <AdminFeatureContent />
     case 'admin-categories':
       return <AdminCategories />
     case 'admin-projects':
