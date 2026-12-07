@@ -20,6 +20,7 @@ import type { PostDTO, CommunityPostDTO, CtaButtonDTO } from '@/lib/types'
 import { UserAvatar } from './user-avatar'
 import { VerifiedBadge } from './verified-badge'
 import { MediaRenderer } from './media-renderer'
+import { PostVideoEmbed, isSupportedPostVideo } from './post-video-embed'
 import { StatusBadge } from './status-badge'
 import { timeAgo, formatCount } from '@/lib/format'
 import { apiJson } from '@/lib/api-client'
@@ -89,6 +90,7 @@ export function PostCard({
   const official = isOfficial ? (post as PostDTO) : null
   const officialAuthor = official?.author ?? null
   const linkUrl = official?.linkUrl ?? null
+  const videoThumbnail = official?.attachments.find((attachment) => attachment.fileType === 'image' && attachment.url)?.url ?? null
   const postTypeLabel = official ? POST_TYPE_LABELS[official.postType] : undefined
   const category = official?.category ?? null
 
@@ -386,7 +388,9 @@ export function PostCard({
         </div>
       )}
 
-      {linkUrl && (
+      {linkUrl && isSupportedPostVideo(linkUrl) ? (
+        <PostVideoEmbed url={linkUrl} thumbnailUrl={videoThumbnail} />
+      ) : linkUrl && (
         <div className="px-4 pt-3 sm:px-5">
           <a
             href={linkUrl}
@@ -408,7 +412,7 @@ export function PostCard({
       )}
 
       <div className="p-4 pt-3 sm:p-5 sm:pt-3.5">
-        <MediaRenderer attachments={post.attachments} />
+        <MediaRenderer attachments={linkUrl && isSupportedPostVideo(linkUrl) && videoThumbnail ? post.attachments.filter((attachment) => attachment.url !== videoThumbnail) : post.attachments} />
       </div>
 
       {/* ------------------------------------------------ CTA buttons (official) */}

@@ -76,14 +76,23 @@ export function useRealtime(user: SessionUser | null) {
 
     refCount += 1
     if (!socket) {
-      socket = io('/?XTransformPort=3003', {
-        transports: ['websocket', 'polling'],
-        reconnection: true,
-        reconnectionAttempts: 10,
-        reconnectionDelay: 1000,
-        timeout: 10000,
-        withCredentials: true,
-      })
+      const isLocalHost =
+  window.location.hostname === 'localhost' ||
+  window.location.hostname === '127.0.0.1'
+
+const socketUrl = isLocalHost
+  ? `${window.location.protocol}//${window.location.hostname}:3003`
+  : '/?XTransformPort=3003'
+
+socket = io(socketUrl, {
+  ...(isLocalHost ? { path: '/' } : {}),
+  transports: ['websocket', 'polling'],
+  reconnection: true,
+  reconnectionAttempts: 10,
+  reconnectionDelay: 1000,
+  timeout: 10000,
+  withCredentials: true,
+})
       replayListeners(socket)
     }
 

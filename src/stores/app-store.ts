@@ -28,6 +28,7 @@ export type View =
   | { name: 'admin-dashboard' }
   | { name: 'admin-users'; filter?: string }
   | { name: 'admin-posts' }
+  | { name: 'admin-feature-content' }
   | { name: 'admin-categories' }
   | { name: 'admin-projects' }
   | { name: 'admin-store'; section?: 'products' | 'categories' | 'orders' | 'payments' | 'settings' | 'analytics' | 'dashboard' }

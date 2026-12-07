@@ -38,11 +38,21 @@ export async function GET(req: NextRequest) {
     const pinnedOnly = sp.get('pinned') === 'only'
     const page = Math.min(500, Math.max(0, parseInt(sp.get('page') || '0', 10) || 0))
     const cursor = sp.get('cursor')
+    const dateFrom = sp.get('dateFrom')
+    const dateTo = sp.get('dateTo')
+    if ((dateFrom && !Number.isFinite(Date.parse(dateFrom))) || (dateTo && !Number.isFinite(Date.parse(dateTo)))) {
+      return fail('Please provide a valid post date range.')
+    }
+    if (dateFrom && dateTo && Date.parse(dateFrom) >= Date.parse(dateTo)) {
+      return fail('The post date range is invalid.')
+    }
 
     let query = feedQuery()
 
     if (q) query = query.or(`title.ilike.%${q}%,content.ilike.%${q}%`)
     if (type) query = query.eq('post_type', type)
+    if (dateFrom) query = query.gte('created_at', dateFrom)
+    if (dateTo) query = query.lt('created_at', dateTo)
     if (pinnedOnly) query = query.eq('is_pinned', true)
 
     if (categorySlug) {

@@ -16,7 +16,6 @@
     "db:work-guideline:generate": "prisma generate --schema=prisma/work-guideline.prisma"
   },
   "dependencies": {
-    "@hookform/resolvers": "^5.1.1",
     "@prisma/client": "^6.11.1",
     "@radix-ui/react-accordion": "^1.2.11",
     "@radix-ui/react-alert-dialog": "^1.1.14",
@@ -93,5 +92,19 @@
     "nanoid": "^3.3.19",
     "postcss": "^8.5.28",
     "engine.io": "^6.6.10"
+  },
+  "allowScripts": {
+    "@prisma/client@6.19.3": true,
+    "@prisma/engines@6.19.3": true,
+    "esbuild@0.28.2": true,
+    "prisma@6.19.3": true,
+    "unrs-resolver@1.12.2": true
+  },
+  "overrides": {
+    "deepmerge-ts": "8.0.2",
+    "effect": "3.22.1",
+    "typescript-eslint": "8.74.0",
+    "cross-spawn": "7.1.0",
+    "engine.io": "6.6.13"
   }
 }

@@ -8,16 +8,18 @@ import { NextRequest } from "next/server";
 import { ApiError, getClientIp, handle, ok, requireAdmin } from "@/lib/wg/api";
 import { checkRateLimit } from "@/lib/wg/rate-limit";
 import {
-  DETECTION_SOURCE_LABELS,
-  fetchVideoMeta,
   isLikelyVimeoUrl,
   isLikelyYouTubeUrl,
   orientationOf,
   parseVideoUrl,
   ratioLabel,
   videoUrlValidationError,
-  type DetectionSource,
 } from "@/lib/wg/video";
+import {
+  DETECTION_SOURCE_LABELS,
+  fetchVideoMeta,
+  type DetectionSource,
+} from "@/lib/wg/video-diag";
 
 export async function GET(req: NextRequest) {
   return handle(async () => {

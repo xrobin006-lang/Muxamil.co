@@ -124,6 +124,20 @@ export default function CommHubApp() {
       })
   }, [user])
 
+  // Chat deep link: Web Push notification taps open /?chat=<conversationId>
+  // (see lib/realtime.ts deepLinkFor). Once the user is signed in, route to
+  // the conversation: members land in their admin-chat inbox, admins in the
+  // admin message console (mirrors notifications-view's viewForType mapping).
+  const chatHandled = useRef(false)
+  useEffect(() => {
+    if (!user || user.isBlocked || chatHandled.current) return
+    chatHandled.current = true
+    const chatParam = new URLSearchParams(window.location.search).get('chat')
+    if (chatParam === null) return
+    window.history.replaceState(null, '', window.location.pathname)
+    navigate(user.role === 'admin' ? { name: 'admin-messages' } : { name: 'chat' })
+  }, [user, navigate])
+
   // Any in-app navigation closes the shared-post dialog (the user moved on).
   useEffect(() => {
     setSharedPost(null)

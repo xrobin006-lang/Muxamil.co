@@ -6,10 +6,11 @@
 // No authentication: rates are public display information (like branding).
 
 import { NextRequest } from "next/server";
-import { db } from "@/lib/wg/db";
+import { db, withWgRetry } from "@/lib/wg/db";
 import { handle, ok } from "@/lib/wg/api";
 import { cardRateToPublicDTO } from "@/lib/wg/dto";
 import { GMAIL_CARD_CODE, isGmailCard, isGmailProgram } from "@/lib/wg/constants";
+import { publicCached } from "@/lib/wg/public-cache";
 
 export async function GET(req: NextRequest) {
   return handle(async () => {
@@ -32,11 +33,21 @@ export async function GET(req: NextRequest) {
     if (code) where.code = code;
     else where.code = { not: GMAIL_CARD_CODE };
 
-    const rows = await db.cardRate.findMany({
-      where,
-      orderBy: [{ displayOrder: "asc" }, { name: "asc" }],
-      include: { program: { select: { slug: true, name: true } } },
-    });
+    // Single-card deep links (rare) skip the cache so arbitrary ?code= values
+    // can never pollute it; list views ride the 15s burst cache.
+    const load = async () =>
+      withWgRetry(() =>
+        db.cardRate.findMany({
+          where,
+          orderBy: [{ displayOrder: "asc" }, { name: "asc" }],
+          include: { program: { select: { slug: true, name: true } } },
+          take: 500,
+        }),
+      );
+
+    const rows = code
+      ? await load()
+      : await publicCached(`card-rates:${programSlug}`, 15_000, load);
 
     // Also exclude any rate linked to the Gmail program, even if an admin
     // accidentally gave that row a non-standard code. Gmail rates continue to
