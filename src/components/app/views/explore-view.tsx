@@ -19,7 +19,6 @@ import {
   RefreshCw,
   Search,
   SearchX,
-  CalendarDays,
   ShoppingBag,
   Star,
   Store as StoreIcon,
@@ -49,7 +48,6 @@ import type {
   StoreSettingsDTO,
 } from '@/lib/types'
 import { PostCard } from '../components/post-card'
-import { FeaturePanels } from '../components/feature-panels'
 import { EmptyState } from '../components/empty-state'
 import { UserAvatar } from '../components/user-avatar'
 import { VerifiedBadge } from '../components/verified-badge'
@@ -759,8 +757,6 @@ export default function ExploreView({
   const [postsFailed, setPostsFailed] = useState(false)
   const [nextCursor, setNextCursor] = useState<string | null>(null)
   const [loadingMore, setLoadingMore] = useState(false)
-  const [postDateFilter, setPostDateFilter] = useState<'all' | 'today' | 'yesterday' | 'two-days' | 'custom'>('all')
-  const [postCustomDate, setPostCustomDate] = useState('')
 
   // ---- people (search mode) --------------------------------------------------
   const [people, setPeople] = useState<DirectoryUser[] | null>(null)
@@ -850,19 +846,10 @@ export default function ExploreView({
       const params = new URLSearchParams({ limit: String(POSTS_PAGE_LIMIT) })
       if (q) params.set('q', q)
       if (selectedCategory) params.set('category', selectedCategory)
-      if (postDateFilter !== 'all') {
-        const selected = new Date()
-        if (postDateFilter === 'custom' && postCustomDate) { const [y, m, d] = postCustomDate.split('-').map(Number); selected.setFullYear(y, m - 1, d) }
-        else if (postDateFilter === 'yesterday') selected.setDate(selected.getDate() - 1)
-        else if (postDateFilter === 'two-days') selected.setDate(selected.getDate() - 2)
-        const start = new Date(selected.getFullYear(), selected.getMonth(), selected.getDate())
-        const end = new Date(start); end.setDate(end.getDate() + 1)
-        params.set('dateFrom', start.toISOString()); params.set('dateTo', end.toISOString())
-      }
       if (cursor) params.set('cursor', cursor)
       return params
     },
-    [q, selectedCategory, postDateFilter, postCustomDate],
+    [q, selectedCategory],
   )
 
   const loadPosts = useCallback(async () => {
@@ -943,7 +930,7 @@ export default function ExploreView({
 
   const selectedCategoryName =
     categories?.find((c) => c.slug === selectedCategory)?.name ?? selectedCategory
-  const hasActiveFilters = q !== '' || selectedCategory !== null || postDateFilter !== 'all'
+  const hasActiveFilters = q !== '' || selectedCategory !== null
   const showPeople = isSearching
 
   // Section visibility. The Categories section keeps its shell in every state
@@ -1272,15 +1259,12 @@ export default function ExploreView({
     setSearchInput('')
     setQ('')
     setSelectedCategory(null)
-    setPostDateFilter('all')
-    setPostCustomDate('')
   }
 
   return (
     <div className="space-y-7">
       {/* The page <h1> lives in the app header ("Explore"); keep a screen-reader heading. */}
       <h1 className="sr-only">Explore</h1>
-      <FeaturePanels />
 
       {/* ------------------------------------------------ search */}
       <section aria-label="Search Explore">
@@ -1523,12 +1507,6 @@ export default function ExploreView({
             </span>
           )}
         </SectionHeader>
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter posts by date">
-          {([['all','All Posts'],['today','Today'],['yesterday','Yesterday'],['two-days','2 Days Ago']] as const).map(([value,label]) => (
-            <button key={value} type="button" onClick={() => setPostDateFilter(value)} aria-pressed={postDateFilter === value} className={`h-8 rounded-full border px-3 text-xs font-medium transition-colors ${postDateFilter === value ? 'border-primary bg-primary text-primary-foreground' : 'bg-background text-muted-foreground hover:border-primary/40'}`}>{label}</button>
-          ))}
-          <label className="relative inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium text-muted-foreground"><CalendarDays className="h-3.5 w-3.5"/> Choose Date<input type="date" aria-label="Choose post date" value={postCustomDate} onChange={e => { setPostCustomDate(e.target.value); setPostDateFilter(e.target.value ? 'custom' : 'all') }} className="absolute inset-0 cursor-pointer opacity-0"/></label>
-        </div>
         {postsLoading ? (
           <div className="space-y-5" aria-busy="true" aria-label="Loading posts">
             {[0, 1, 2].map((i) => (

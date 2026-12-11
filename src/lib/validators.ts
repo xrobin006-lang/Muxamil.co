@@ -114,6 +114,15 @@ export const officialPostSchema = z.object({
   title: z.string().trim().min(3, 'Title must be at least 3 characters.').max(120, 'Title must be at most 120 characters.'),
   content: z.string().trim().min(1, 'Post cannot be empty.').max(8000, 'Post must be 8000 characters or fewer.'),
   linkUrl: z.string().trim().max(500).optional(),
+  /** Optional social video link (YouTube / Facebook / Instagram / Vimeo).
+   *  Validated provider-side against a strict allowlist; stored as the
+   *  canonical URL + generated embed URL (spec Part 8). */
+  videoLink: z
+    .object({
+      url: z.string().trim().min(5).max(500),
+      thumbnailUrl: z.string().trim().max(2000).nullable().optional(),
+    })
+    .optional(),
   attachments: z.array(attachmentSchema)
     .max(12, 'A post can have at most 12 attachments.')
     .optional(),

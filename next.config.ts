@@ -28,11 +28,13 @@ const CSP = [
   // eval(); React never uses eval in production, so prod stays strict.
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "img-src 'self' data: blob: https://*.supabase.co https://www.google.com https://i.ytimg.com",
+  "img-src 'self' data: blob: https://*.supabase.co https://www.google.com https://i.ytimg.com https://scontent.cdninstagram.com https://*.fbcdn.net",
   "media-src 'self' blob: https://*.supabase.co",
   `connect-src 'self' https://*.supabase.co wss:${isDev ? " ws:" : ""}`,
   "font-src 'self' data: https://fonts.gstatic.com",
-  "frame-src https://www.youtube-nocookie.com https://player.vimeo.com https://www.facebook.com",
+  // Embedded social videos in posts (spec Part 8) + Learning Hub player:
+  // official provider embeds only — never arbitrary origins.
+  "frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com https://www.facebook.com https://www.instagram.com",
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",
@@ -63,31 +65,9 @@ const SECURITY_HEADERS = [
 
 const nextConfig: NextConfig = {
   output: "standalone",
-  outputFileTracingExcludes: {
-    "/*": [
-      "./db/**/*",
-      "./upload/**/*",
-      "./docs/**/*",
-      "./scripts/**/*",
-      "./supabase/**/*",
-      "./mini-services/**/*",
-    ],
-    "next-server": [
-      "./db/**/*",
-      "./upload/**/*",
-      "./docs/**/*",
-      "./scripts/**/*",
-      "./supabase/**/*",
-      "./mini-services/**/*",
-    ],
-  },
   reactStrictMode: false,
   // Never advertise the framework (reconnaissance hygiene).
   poweredByHeader: false,
-  // Development-only: allow the sandbox/preview origin to load /_next/*
-  // assets (Next.js 16 requires explicit opt-in for cross-origin dev
-  // resources). Unused in production builds.
-  allowedDevOrigins: ["*.space-z.ai"],
   // Never emit browser source maps in production — they ship the full,
   // unminified source tree to every visitor.
   productionBrowserSourceMaps: false,

@@ -5,7 +5,6 @@ import { NextResponse, type NextRequest } from "next/server";
 import type { User } from "@/generated/wg-prisma";
 import { getSessionUser } from "@/lib/wg/auth";
 import { SbError } from "@/lib/wg/supabase";
-import { isTransientPrismaError } from "@/lib/wg/db";
 
 export class ApiError extends Error {
   /** Optional structured payload merged into the JSON error response —
@@ -30,16 +29,7 @@ export function fail(message: string, status = 400, extra?: Record<string, unkno
   return NextResponse.json({ error: message, ...(extra ?? {}) }, { status });
 }
 
-/**
- * Wraps a handler so ApiErrors (and Supabase errors) become clean JSON
- * responses. Unexpected throws log a short REFERENCE id server-side and
- * surface it in the client message — support can correlate a user report
- * with the exact log line without exposing stacks, SQL, or paths (same
- * pattern as the main app's guard()). Connection-layer database failures
- * answer with a distinguishable 503 so members see an honest "try again
- * shortly" instead of a generic 500, and uptime probes can tell the
- * difference too.
- */
+/** Wraps a handler so ApiErrors (and Supabase errors) become clean JSON responses. */
 export async function handle(fn: () => Promise<NextResponse>): Promise<NextResponse> {
   try {
     return await fn();
@@ -49,17 +39,8 @@ export async function handle(fn: () => Promise<NextResponse>): Promise<NextRespo
       const status = err.status >= 400 && err.status < 600 ? err.status : 502;
       return fail(err.message, status);
     }
-    const ref = crypto.randomUUID().slice(0, 8);
-    if (err instanceof Error && /WORK_GUIDELINE_DATABASE_URL is not set/.test(err.message)) {
-      console.error(`[api:${ref}] work-guideline datastore not configured:`, err.message);
-      return fail("The Work Hub database is not configured on this deployment. Please contact the administrator.", 503);
-    }
-    if (isTransientPrismaError(err)) {
-      console.error(`[api:${ref}] transient database connection error:`, err);
-      return fail("The Work Hub is reconnecting to its database — please try again in a few seconds.", 503);
-    }
-    console.error(`[api:${ref}] unhandled error:`, err);
-    return fail(`Internal server error. Reference: ${ref}.`, 500);
+    console.error("[api] unhandled error:", err);
+    return fail("Internal server error. Please try again.", 500);
   }
 }
 

@@ -46,6 +46,8 @@ import {
   History,
   Inbox,
   Coins,
+  CircleDot,
+  MonitorPlay,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -83,31 +85,19 @@ import FollowingView from './views/following-view'
 import CommunityView from './views/community-view'
 import MyCommunityView from './views/my-community-view'
 import SettingsView from './views/settings-view'
-// Admin views are code-split: they are fetched on demand the first time an
-// administrator opens the admin console, so regular members never download
-// the admin surface (incl. the charting library and the Work Hub admin
-// panel) in their entry bundle.
-import dynamic from 'next/dynamic'
-const AdminViewLoading = () => (
-  <div className="flex min-h-[50vh] items-center justify-center" aria-label="Loading admin view">
-    <div className="h-8 w-8 animate-pulse rounded-full bg-muted-foreground/20" />
-  </div>
-)
-const AdminDashboard = dynamic(() => import('./views/admin/admin-dashboard'), { ssr: false, loading: AdminViewLoading })
-const AdminUsers = dynamic(() => import('./views/admin/admin-users'), { ssr: false, loading: AdminViewLoading })
-const AdminPosts = dynamic(() => import('./views/admin/admin-posts'), { ssr: false, loading: AdminViewLoading })
-const AdminFeatureContent = dynamic(() => import('./views/admin/admin-feature-content'), { ssr: false, loading: AdminViewLoading })
-const AdminApprovals = dynamic(() => import('./views/admin/admin-approvals'), { ssr: false, loading: AdminViewLoading })
-const AdminCommunities = dynamic(() => import('./views/admin/admin-communities'), { ssr: false, loading: AdminViewLoading })
-const AdminMessages = dynamic(() => import('./views/admin/admin-messages'), { ssr: false, loading: AdminViewLoading })
-const AdminSettings = dynamic(() => import('./views/admin/admin-settings'), { ssr: false, loading: AdminViewLoading })
-const AdminCategories = dynamic(() => import('./views/admin/admin-categories'), { ssr: false, loading: AdminViewLoading })
-const AdminProjects = dynamic(() => import('./views/admin/admin-projects'), { ssr: false, loading: AdminViewLoading })
-const AdminAnalytics = dynamic(() => import('./views/admin/admin-analytics'), { ssr: false, loading: AdminViewLoading })
-const AdminModeration = dynamic(() => import('./views/admin/admin-moderation'), { ssr: false, loading: AdminViewLoading })
-const AdminLinks = dynamic(() => import('./views/admin/admin-links'), { ssr: false, loading: AdminViewLoading })
-const AdminWorkGuideline = dynamic(() => import('./views/admin/admin-work-guideline'), { ssr: false, loading: AdminViewLoading })
-const AdminStore = dynamic(() => import('./views/admin/admin-store'), { ssr: false, loading: AdminViewLoading })
+import AdminDashboard from './views/admin/admin-dashboard'
+import AdminUsers from './views/admin/admin-users'
+import AdminPosts from './views/admin/admin-posts'
+import AdminApprovals from './views/admin/admin-approvals'
+import AdminCommunities from './views/admin/admin-communities'
+import AdminMessages from './views/admin/admin-messages'
+import AdminSettings from './views/admin/admin-settings'
+import AdminCategories from './views/admin/admin-categories'
+import AdminProjects from './views/admin/admin-projects'
+import AdminAnalytics from './views/admin/admin-analytics'
+import AdminModeration from './views/admin/admin-moderation'
+import AdminLinks from './views/admin/admin-links'
+import AdminWorkGuideline from './views/admin/admin-work-guideline'
 import ExploreView from './views/explore-view'
 import CategoriesView from './views/categories-view'
 import CategoryView from './views/category-view'
@@ -117,7 +107,12 @@ import StoreView from './views/store-view'
 import ProductView from './views/product-view'
 import CheckoutView from './views/checkout-view'
 import MyOrdersView from './views/my-orders-view'
+import AdminStore from './views/admin/admin-store'
 import SavedView from './views/saved-view'
+import AdminStatuses from './views/admin/admin-statuses'
+import AdminWebsiteFeatures from './views/admin/admin-website-features'
+import WebsiteFeaturesView from './views/website-features-view'
+import WebsiteFeatureVideoView from './views/website-feature-video-view'
 
 type NavItem = { label: string; icon: typeof Home; view: View; badge?: 'notifications' | 'messages' | 'dm' | 'approvals' }
 type NavGroup = { label: string; items: NavItem[] }
@@ -128,6 +123,7 @@ const USER_NAV: NavItem[] = [
   { label: 'Store', icon: StoreIcon, view: { name: 'store' } },
   { label: 'People', icon: Users, view: { name: 'people' } },
   { label: 'Saved', icon: Bookmark, view: { name: 'saved' } },
+  { label: 'Website Features', icon: MonitorPlay, view: { name: 'website-features' } },
   { label: 'Admin Chat', icon: MessageSquare, view: { name: 'chat' }, badge: 'messages' },
   { label: 'Direct Messages', icon: MessageCircle, view: { name: 'dm' }, badge: 'dm' },
   { label: 'Notifications', icon: Bell, view: { name: 'notifications' }, badge: 'notifications' },
@@ -171,7 +167,8 @@ const ADMIN_NAV_GROUPS: NavGroup[] = [
     label: 'Content',
     items: [
       { label: 'Official Posts', icon: FileText, view: { name: 'admin-posts' } },
-      { label: 'Website Tutorials & Status', icon: BookOpen, view: { name: 'admin-feature-content' } },
+      { label: 'Statuses', icon: CircleDot, view: { name: 'admin-statuses' } },
+      { label: 'Website Features', icon: MonitorPlay, view: { name: 'admin-website-features' } },
       { label: 'Categories', icon: Tags, view: { name: 'admin-categories' } },
       { label: 'Projects', icon: FolderKanban, view: { name: 'admin-projects' } },
       { label: 'CTA Buttons', icon: Link2, view: { name: 'admin-links' } },
@@ -266,7 +263,6 @@ const VIEW_TITLES: Record<string, string> = {
   'admin-dashboard': 'Dashboard',
   'admin-users': 'Users',
   'admin-posts': 'Official Posts',
-  'admin-feature-content': 'Website Tutorials & Status',
   'admin-categories': 'Categories',
   'admin-projects': 'Projects',
   'admin-store': 'Store',
@@ -277,6 +273,10 @@ const VIEW_TITLES: Record<string, string> = {
   'admin-communities': 'Communities',
   'admin-messages': 'Messages',
   'admin-settings': 'Platform Settings',
+  'admin-statuses': 'Status Management',
+  'admin-website-features': 'Website Features',
+  'website-features': 'Website Features',
+  'website-features-video': 'Watch Guide',
   'admin-work-guideline': 'Work Hub Administration',
 }
 
@@ -896,14 +896,16 @@ function CurrentView() {
       return <MyCommunityView />
     case 'settings':
       return <SettingsView />
+    case 'website-features':
+      return <WebsiteFeaturesView />
+    case 'website-features-video':
+      return <WebsiteFeatureVideoView slug={view.slug} />
     case 'admin-dashboard':
       return <AdminDashboard />
     case 'admin-users':
       return <AdminUsers initialFilter={view.filter} />
     case 'admin-posts':
       return <AdminPosts />
-    case 'admin-feature-content':
-      return <AdminFeatureContent />
     case 'admin-categories':
       return <AdminCategories />
     case 'admin-projects':
@@ -924,6 +926,10 @@ function CurrentView() {
       return <AdminMessages initialConversationId={view.conversationId} initialUserId={view.userId} />
     case 'admin-settings':
       return <AdminSettings initialSection={view.section} />
+    case 'admin-statuses':
+      return <AdminStatuses />
+    case 'admin-website-features':
+      return <AdminWebsiteFeatures />
     case 'admin-work-guideline':
       return <AdminWorkGuideline section={view.section} />
     default:

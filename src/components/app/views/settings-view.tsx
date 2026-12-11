@@ -16,6 +16,7 @@ import {
   Moon,
   Pencil,
   ShieldCheck,
+  Smartphone,
   Sun,
   TriangleAlert,
   User as UserIcon,
@@ -31,6 +32,7 @@ import { useAppStore } from '@/stores/app-store'
 import { formatFullDate } from '@/lib/format'
 import { UserAvatar } from '../components/user-avatar'
 import { VerifiedBadge } from '../components/verified-badge'
+import { InstallAppCard } from '../components/install-app-card'
 
 const THEME_KEY = 'commhub-theme'
 
@@ -191,6 +193,24 @@ export default function SettingsView() {
             </div>
             <Switch checked={dark} onCheckedChange={toggleDark} aria-label="Toggle dark mode" />
           </div>
+        </CardContent>
+      </Card>
+
+      {/* Install Muxamil App (spec §6.3 — Settings entry) */}
+      <Card className="rounded-2xl shadow-sm">
+        <CardHeader>
+          <div className="flex items-center gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+              <Smartphone className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <CardTitle className="text-base">App</CardTitle>
+              <CardDescription>Install Muxamil.co on your devices.</CardDescription>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <InstallAppCard />
         </CardContent>
       </Card>
 

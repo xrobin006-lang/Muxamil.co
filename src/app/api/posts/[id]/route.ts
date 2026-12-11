@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server'
 import { supabase, freshId, nowIso, storagePathFromUrl } from '@/lib/supabase'
 import { ok, fail, guard, errors } from '@/lib/api-helpers'
+import { setPostVideoLink, getPostVideoLink } from '@/lib/post-video'
 import { getActiveUser, requireAdmin } from '@/lib/auth'
 import { auditLog, emitRealtime } from '@/lib/realtime'
 import { z } from 'zod'
@@ -58,6 +59,7 @@ type PatchBody = {
   likeAdjustment?: unknown
   attachments?: unknown
   ctaButtons?: unknown
+  videoLink?: { url?: unknown; thumbnailUrl?: unknown } | null
   /** Legacy flag kept for the existing admin editor — mapped onto status. */
   isPublished?: unknown
 }
@@ -232,6 +234,20 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
         new: newDisplayed,
         real,
         adjustment: adj,
+      }
+    }
+
+    // --- social video link (spec Part 8): replaced when explicitly passed ----
+    if (body.videoLink !== undefined) {
+      const raw = body.videoLink
+      const rawUrl = raw && typeof raw === 'object' && typeof raw.url === 'string' ? raw.url : null
+      const rawThumb =
+        raw && typeof raw === 'object' && typeof raw.thumbnailUrl === 'string' ? raw.thumbnailUrl : null
+      try {
+        await setPostVideoLink(id, rawUrl, rawThumb)
+        changed.push('videoLink')
+      } catch (e) {
+        return fail(e instanceof Error ? e.message : 'Invalid video link.')
       }
     }
 

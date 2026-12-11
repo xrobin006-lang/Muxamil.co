@@ -18,28 +18,15 @@ function csrfHeaders(): Record<string, string> {
 
 export async function api<T = unknown>(path: string, init?: RequestInit): Promise<T> {
   const isForm = typeof FormData !== "undefined" && init?.body instanceof FormData;
-  // Defensive client timeout — a hung request would otherwise leave the view
-  // in its loading state forever. 45s covers slow mobile links + large pages
-  // while still failing visibly; uploads (potentially minutes) are exempt.
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 45_000);
-  let res: Response;
-  try {
-    res = await fetch(endpoint(path), {
-      credentials: "same-origin",
-      signal: controller.signal,
-      ...init,
-      headers: {
-        ...(isForm ? {} : { "Content-Type": "application/json" }),
-        ...csrfHeaders(),
-        ...(init?.headers ?? {}),
-      },
-    });
-  } catch {
-    throw new Error("Network error — please check your connection and try again.");
-  } finally {
-    clearTimeout(timeout);
-  }
+  const res = await fetch(endpoint(path), {
+    credentials: "same-origin",
+    ...init,
+    headers: {
+      ...(isForm ? {} : { "Content-Type": "application/json" }),
+      ...csrfHeaders(),
+      ...(init?.headers ?? {}),
+    },
+  });
   let data: Record<string, unknown> = {};
   try { data = (await res.json()) as Record<string, unknown>; } catch { /* non-JSON response */ }
   if (!res.ok) {

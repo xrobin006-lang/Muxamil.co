@@ -68,7 +68,7 @@ function timingSafeEq(a: string, b: string): boolean {
   return diff === 0
 }
 
-function buildCsp(nonce: string, allowLocalRealtime: boolean): string {
+function buildCsp(nonce: string): string {
   return [
     "default-src 'self'",
     // Nonce + strict-dynamic for CSP3 browsers; 'unsafe-inline' is the
@@ -76,11 +76,12 @@ function buildCsp(nonce: string, allowLocalRealtime: boolean): string {
     // DEV-ONLY (React dev tools) — production never allows eval.
     `script-src 'nonce-${nonce}' 'strict-dynamic' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''}`,
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-    "img-src 'self' data: blob: https://*.supabase.co https://www.google.com https://i.ytimg.com",
+    "img-src 'self' data: blob: https://*.supabase.co https://www.google.com https://i.ytimg.com https://scontent.cdninstagram.com https://*.fbcdn.net",
     "media-src 'self' blob: https://*.supabase.co",
-    `connect-src 'self' https://*.supabase.co wss:${isDev ? ' ws:' : ''}${allowLocalRealtime ? ' ws://localhost:3003 ws://127.0.0.1:3003' : ''}`,
+    `connect-src 'self' https://*.supabase.co wss:${isDev ? ' ws:' : ''}`,
     "font-src 'self' data: https://fonts.gstatic.com",
-    "frame-src https://www.youtube-nocookie.com https://player.vimeo.com https://www.facebook.com",
+    // Social video embeds in posts (YouTube/Facebook/Instagram/Vimeo) — official provider embeds only.
+    "frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com https://www.facebook.com https://www.instagram.com",
     "worker-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'self'",
@@ -144,9 +145,7 @@ export default function proxy(req: NextRequest) {
 
   // --- 2. Nonce-based CSP for the document ---------------------------------
   const nonce = crypto.randomUUID().replace(/-/g, '')
-const requestHost = (req.headers.get('host') || '').split(':')[0].trim().toLowerCase()
-const allowLocalRealtime = requestHost === 'localhost' || requestHost === '127.0.0.1'
-const csp = buildCsp(nonce, allowLocalRealtime)
+  const csp = buildCsp(nonce)
   const res = isDocument
     ? NextResponse.next({
         request: {

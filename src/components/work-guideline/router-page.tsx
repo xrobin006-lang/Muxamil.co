@@ -20,23 +20,18 @@ import { PaymentHistoryView, TransactionDetailView } from "@/components/work-gui
 import { NotificationsView } from "@/components/work-guideline/notifications";
 import { ProfileView } from "@/components/work-guideline/profile";
 import { PrivacyView, TermsView, ContactView, NotFoundView } from "@/components/work-guideline/pages";
-// Work Hub admin console views are code-split: members and public visitors
-// never download the admin console in their entry bundle — the chunks load
-// on demand the first time a Work Hub admin opens /admin/*.
-import dynamic from "next/dynamic";
-const AdminChunkLoading = () => <LoadingBlock label="Loading admin console…" />;
-const AdminLayout = dynamic(() => import("@/components/work-guideline/admin/layout").then((m) => m.AdminLayout), { ssr: false, loading: AdminChunkLoading });
-const AdminOverview = dynamic(() => import("@/components/work-guideline/admin/overview").then((m) => m.AdminOverview), { ssr: false, loading: AdminChunkLoading });
-const AdminProgramsVideos = dynamic(() => import("@/components/work-guideline/admin/programs").then((m) => m.AdminProgramsVideos), { ssr: false, loading: AdminChunkLoading });
-const AdminSubmissions = dynamic(() => import("@/components/work-guideline/admin/submissions").then((m) => m.AdminSubmissions), { ssr: false, loading: AdminChunkLoading });
-const AdminPayments = dynamic(() => import("@/components/work-guideline/admin/payments").then((m) => m.AdminPayments), { ssr: false, loading: AdminChunkLoading });
-const AdminCardRates = dynamic(() => import("@/components/work-guideline/admin/card-rates").then((m) => m.AdminCardRates), { ssr: false, loading: AdminChunkLoading });
-const AdminGmailTask = dynamic(() => import("@/components/work-guideline/admin/gmail-task").then((m) => m.AdminGmailTask), { ssr: false, loading: AdminChunkLoading });
-const AdminPaymentMethods = dynamic(() => import("@/components/work-guideline/admin/payment-methods").then((m) => m.AdminPaymentMethods), { ssr: false, loading: AdminChunkLoading });
-const AdminSettings = dynamic(() => import("@/components/work-guideline/admin/settings").then((m) => m.AdminSettings), { ssr: false, loading: AdminChunkLoading });
-const AdminGuides = dynamic(() => import("@/components/work-guideline/admin/guides").then((m) => m.AdminGuides), { ssr: false, loading: AdminChunkLoading });
-const AdminMembers = dynamic(() => import("@/components/work-guideline/admin/users").then((m) => m.AdminMembers), { ssr: false, loading: AdminChunkLoading });
-const AdminBranding = dynamic(() => import("@/components/work-guideline/admin/branding").then((m) => m.AdminBranding), { ssr: false, loading: AdminChunkLoading });
+import { AdminLayout } from "@/components/work-guideline/admin/layout";
+import { AdminOverview } from "@/components/work-guideline/admin/overview";
+import { AdminProgramsVideos } from "@/components/work-guideline/admin/programs";
+import { AdminSubmissions } from "@/components/work-guideline/admin/submissions";
+import { AdminPayments } from "@/components/work-guideline/admin/payments";
+import { AdminCardRates } from "@/components/work-guideline/admin/card-rates";
+import { AdminGmailTask } from "@/components/work-guideline/admin/gmail-task";
+import { AdminPaymentMethods } from "@/components/work-guideline/admin/payment-methods";
+import { AdminSettings } from "@/components/work-guideline/admin/settings";
+import { AdminGuides } from "@/components/work-guideline/admin/guides";
+import { AdminMembers } from "@/components/work-guideline/admin/users";
+import { AdminBranding } from "@/components/work-guideline/admin/branding";
 import { GuideView } from "@/components/work-guideline/guide";
 import { LoadingBlock } from "@/components/work-guideline/ui-bits";
 

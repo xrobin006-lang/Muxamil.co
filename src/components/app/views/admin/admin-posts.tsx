@@ -69,6 +69,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { apiGet, apiJson, apiUpload } from '@/lib/api-client'
+import { parseSocialVideo, SOCIAL_VIDEO_LABELS } from '@/lib/social-video'
 import { useAppStore } from '@/stores/app-store'
 import { useSocketEvent } from '@/hooks/use-realtime'
 import type { CategoryDTO, PostDTO } from '@/lib/types'
@@ -337,6 +338,9 @@ export default function AdminPosts() {
   const [content, setContent] = useState('')
   const [linkUrl, setLinkUrl] = useState('')
   const [linkError, setLinkError] = useState<string | null>(null)
+  // Optional embedded social video (YouTube/Facebook/Instagram/Vimeo) — spec Part 8
+  const [videoLinkUrl, setVideoLinkUrl] = useState('')
+  const [videoLinkThumb, setVideoLinkThumb] = useState('')
   const [categoryId, setCategoryId] = useState<string>('none')
   const [isPinned, setIsPinned] = useState(false)
   const [ctaDrafts, setCtaDrafts] = useState<CtaDraft[]>([])
@@ -567,6 +571,8 @@ export default function AdminPosts() {
     setContent('')
     setLinkUrl('')
     setLinkError(null)
+    setVideoLinkUrl('')
+    setVideoLinkThumb('')
     setCategoryId('none')
     setIsPinned(false)
     setCtaDrafts([])
@@ -604,10 +610,19 @@ export default function AdminPosts() {
     }
     setPublishing(true)
     try {
+      const trimmedVideo = videoLinkUrl.trim()
       await apiJson<{ post: PostDTO }>('/api/posts', 'POST', {
         title: trimmedTitle,
         content: content.trim(),
         ...(trimmedLink ? { linkUrl: trimmedLink } : {}),
+        ...(trimmedVideo
+          ? {
+              videoLink: {
+                url: trimmedVideo,
+                ...(videoLinkThumb.trim() ? { thumbnailUrl: videoLinkThumb.trim() } : {}),
+              },
+            }
+          : {}),
         ...(categoryId !== 'none' ? { categoryId } : {}),
         isPinned,
         status: publishMode === 'now' ? 'published' : publishMode === 'draft' ? 'draft' : 'scheduled',
@@ -943,7 +958,7 @@ export default function AdminPosts() {
 
             <div className="space-y-2">
               <Label htmlFor="post-link" className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <Link2 className="h-3.5 w-3.5" aria-hidden="true" /> Link or Video URL (optional)
+                <Link2 className="h-3.5 w-3.5" aria-hidden="true" /> Link (optional)
               </Label>
               <Input
                 id="post-link"
@@ -958,13 +973,77 @@ export default function AdminPosts() {
                   const trimmed = linkUrl.trim()
                   if (trimmed && !isValidHttpUrl(trimmed)) setLinkError('The link must be a valid http(s) URL.')
                 }}
-                placeholder="https://youtube.com/watch?v=... or https://example.com"
+                placeholder="https://example.com/article"
                 dir="ltr"
                 aria-invalid={!!linkError}
               />
               {linkError && <p className="text-xs text-destructive" role="alert">{linkError}</p>}
-              <p className="text-[11px] text-muted-foreground">YouTube, Facebook or Vimeo links play inside the post when the provider supports embedding.</p>
-              <p className="text-[11px] text-muted-foreground">For Facebook/Vimeo or a custom cover, attach an image to this post; the first image is used as the video thumbnail.</p>
+            </div>
+
+            {/* Add Video Link — social video embed (spec Part 8) */}
+            <div className="space-y-2">
+              <Label className="flex items-center gap-1.5 text-xs text-muted-foreground" htmlFor="post-video-link">
+                <Video className="h-3.5 w-3.5" aria-hidden="true" /> Add Video Link (optional)
+              </Label>
+              <Input
+                id="post-video-link"
+                type="url"
+                inputMode="url"
+                value={videoLinkUrl}
+                onChange={(e) => setVideoLinkUrl(e.target.value)}
+                placeholder="YouTube, Facebook, Instagram or Vimeo video URL"
+                dir="ltr"
+                aria-invalid={videoLinkUrl.trim().length > 0 && !parseSocialVideo(videoLinkUrl)}
+              />
+              {videoLinkUrl.trim() && !parseSocialVideo(videoLinkUrl) && (
+                <p className="text-xs text-destructive" role="alert">
+                  Unsupported video link — use YouTube, Facebook, Instagram or Vimeo.
+                </p>
+              )}
+              {(() => {
+                const parsed = parseSocialVideo(videoLinkUrl)
+                if (!parsed) return null
+                return (
+                  <div className="flex items-center gap-3 rounded-lg border bg-muted/40 p-2.5">
+                    <div className="relative h-14 w-24 shrink-0 overflow-hidden rounded-md bg-black">
+                      {videoLinkThumb.trim() && isValidHttpUrl(videoLinkThumb.trim()) ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={videoLinkThumb.trim()} alt="" className="h-full w-full object-cover" />
+                      ) : parsed.provider === 'youtube' ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={`https://i.ytimg.com/vi/${parsed.videoId}/hqdefault.jpg`}
+                          alt=""
+                          className="h-full w-full object-cover opacity-90"
+                        />
+                      ) : (
+                        <span className="flex h-full w-full items-center justify-center">
+                          <Video className="h-5 w-5 text-white/80" aria-hidden="true" />
+                        </span>
+                      )}
+                      <span className="absolute inset-0 flex items-center justify-center">
+                        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-red-600/90 text-white">
+                          <svg viewBox="0 0 24 24" className="ml-0.5 h-4 w-4" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+                        </span>
+                      </span>
+                    </div>
+                    <div className="min-w-0 text-xs">
+                      <p className="font-semibold text-emerald-600 dark:text-emerald-400">
+                        Valid {SOCIAL_VIDEO_LABELS[parsed.provider]} link ✓
+                      </p>
+                      <p className="mt-0.5 text-muted-foreground">Preview appears inside the post; plays via the official {SOCIAL_VIDEO_LABELS[parsed.provider]} player.</p>
+                      <Input
+                        value={videoLinkThumb}
+                        onChange={(e) => setVideoLinkThumb(e.target.value)}
+                        placeholder="Optional custom thumbnail/banner URL (leave empty for provider artwork)"
+                        dir="ltr"
+                        className="mt-1.5 h-8 text-xs"
+                        aria-label="Custom video thumbnail URL"
+                      />
+                    </div>
+                  </div>
+                )
+              })()}
             </div>
 
             {/* CTA buttons */}
@@ -1508,7 +1587,7 @@ export default function AdminPosts() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="edit-link" className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <Link2 className="h-3.5 w-3.5" aria-hidden="true" /> Link or Video URL
+                <Link2 className="h-3.5 w-3.5" aria-hidden="true" /> Link
               </Label>
               <Input
                 id="edit-link"
@@ -1516,7 +1595,7 @@ export default function AdminPosts() {
                 inputMode="url"
                 value={editLinkUrl}
                 onChange={(e) => setEditLinkUrl(e.target.value)}
-                placeholder="https://youtube.com/watch?v=... or https://example.com"
+                placeholder="https://example.com/article"
                 dir="ltr"
               />
             </div>

@@ -402,6 +402,8 @@ export type PostDTO = {
   }
   attachments: AttachmentDTO[]
   ctaButtons: CtaButtonDTO[]
+  /** Optional embedded social video (YouTube/Facebook/Instagram/Vimeo). */
+  videoLink?: SocialVideoEmbedDTO | null
 }
 
 export type CommentDTO = {
@@ -825,4 +827,134 @@ export type AiActivityItemDTO = {
     username: string
     avatarUrl: string | null
   }
+}
+// ---------------------------------------------------------------------------
+// Status system (WhatsApp-style 24h statuses) — client DTOs
+// ---------------------------------------------------------------------------
+
+export type StatusKindDTO = 'image' | 'video' | 'youtube' | 'text' | 'link'
+
+export type StatusItemDTO = {
+  id: string
+  kind: StatusKindDTO
+  mediaUrl: string | null
+  mimeType: string | null
+  youtubeUrl: string | null
+  text: string | null
+  textAlign: 'left' | 'center' | 'right' | null
+  textBg: string | null
+  linkUrl: string | null
+  linkTitle: string | null
+  linkDesc: string | null
+  caption: string | null
+  visibility: 'public' | 'members'
+  createdAt: string
+  expiresAt: string
+  /** Present for the owner/admin only. */
+  viewsCount?: number
+  seen?: boolean
+}
+
+export type StatusAuthorDTO = {
+  id: string
+  fullName: string
+  username: string
+  avatarUrl: string | null
+  isVerified: boolean
+  role: string
+}
+
+/** One author's bubble in the status row + all their active items. */
+export type StatusGroupDTO = {
+  author: StatusAuthorDTO
+  items: StatusItemDTO[]
+  latestAt: string
+  allSeen: boolean
+  viewsCount: number
+}
+
+export type StatusViewerDTO = {
+  name: string
+  username: string | null
+  avatarUrl: string | null
+  at: string
+  anonymous: boolean
+}
+
+export type StatusPublishResultDTO = {
+  status: StatusItemDTO
+}
+
+export type MyStatusPermissionDTO = {
+  canPublish: boolean
+  reason: string | null
+  publishingEnabled: boolean
+}
+
+// ---------------------------------------------------------------------------
+// Website Features & Video Learning Hub — client DTOs
+// ---------------------------------------------------------------------------
+
+export type WfCategoryDTO = {
+  id: string
+  name: string
+  slug: string
+  description: string
+  icon: string | null
+  displayOrder: number
+  isPublished: boolean
+  videoCount?: number
+}
+
+export type WfVideoDTO = {
+  id: string
+  title: string
+  slug: string
+  youtubeUrl: string
+  videoId: string
+  shortDescription: string
+  fullDescription: string
+  supporting: {
+    steps: Array<{ title: string; body: string }>
+    notes: string[]
+    links: Array<{ label: string; url: string }>
+  }
+  chapters: Array<{ title: string; timestamp: string }>
+  categorySlug: string | null
+  categoryName: string | null
+  thumbnailUrl: string | null
+  creatorName: string | null
+  creatorLogoUrl: string | null
+  durationText: string | null
+  isFeatured: boolean
+  status: 'published' | 'draft'
+  displayOrder: number
+  createdAt: string
+  updatedAt: string
+  views?: number
+  /** Only present on the watch page. */
+  prevSlug?: string | null
+  nextSlug?: string | null
+  related?: WfVideoDTO[]
+}
+
+export type WfLibraryDTO = {
+  categories: WfCategoryDTO[]
+  videos: WfVideoDTO[]
+  featuredSlug: string | null
+}
+
+// ---------------------------------------------------------------------------
+// Social video embed on posts — attachment DTO extension
+// ---------------------------------------------------------------------------
+
+export type SocialVideoProviderDTO = 'youtube' | 'facebook' | 'instagram' | 'vimeo'
+
+export type SocialVideoEmbedDTO = {
+  provider: SocialVideoProviderDTO
+  url: string
+  embedUrl: string
+  videoId: string
+  /** Optional custom thumbnail/banner the admin picked. */
+  thumbnailUrl: string | null
 }

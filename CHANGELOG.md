@@ -2,6 +2,95 @@
 
 All notable changes to the platform. Dates are UTC.
 
+## [1.1.0] — 2026-12-10 — “Advanced Platform Features”
+
+Five major feature groups integrated into the existing platform — additive
+and backward-compatible, no existing feature removed or rebuilt. Runs on the
+existing `settings_versions` KV convention (no SQL editor action required);
+reference native-table migration ships at
+`supabase/migrations/2026-12-10-status-learninghub-pwa.sql` (optional).
+
+### 1. WhatsApp-style Status system
+- Status Updates row at the top of Home with `ProfileAvatarWithStatus`
+  (single-source ring logic: animated emerald ring unseen / muted ring seen /
+  no ring expired; reduced-motion safe).
+- Five publishing sources (StatusPublisher dialog): device-gallery photo or
+  video via the existing upload route, existing platform media URL, YouTube
+  link (watch/youtu.be/embed/shorts — validated), text status (700 chars,
+  backgrounds, alignment) and external link.
+- Full-screen viewer: per-item progress bars, auto-advance (images 5s, text
+  6s, videos on their own duration, YouTube waits for the user), pause,
+  mute, prev/next, keyboard nav, captions, owner/admin viewer list.
+- Expiry: exactly 24h default (server-generated UTC timestamps), custom
+  48h/3d/7d at publish, admin extend (1–168h) afterwards; expired statuses
+  disappear from rows, viewers, rings and public APIs.
+- Views: unique per (status, viewer); signed-in users by id, anonymous by
+  hashed per-browser id (disclosed as approximate in the viewer list).
+- Server-enforced permissions: admins always publish; members only via
+  explicit admin grant (Admin → Statuses → Permissions with global switch,
+  member search, grant/revoke). 403 on direct API calls without permission.
+- Admin → Statuses: Active (extend/hide/delete/views), Expired & hidden
+  (restore/delete), Permissions tab, publish dialog; realtime refresh events.
+
+### 2. Website Features & Video Learning Hub
+- Dashboard shows exactly ONE entry card ("Website Features — Explore
+  Muxamil.co — Watch Videos"); no video listings on the homepage.
+- Dedicated library view (sidebar: Website Features): search, featured
+  video, category chips with counts, 16:9 grid, Recently added.
+- Watch view: breadcrumb, responsive official YouTube player (nocookie),
+  title/category/duration/views, creator credit, full description, chapters
+  with timestamps, step-by-step instructions, important notes, helpful
+  links, related guides, prev/next.
+- YouTube hosting only — no tutorial video files stored; custom thumbnails
+  and creator logos ride platform storage. Unavailable videos show the
+  required fallback message.
+- Admin → Website Features: full video CRUD with live URL validation +
+  preview, thumbnail upload/paste, chapters/steps/notes/links editors,
+  drafts, publish/unpublish, featured + display order, per-video view
+  analytics; category manager (icons, order, publish) with 11 seeded
+  defaults; safe category delete (videos keep running).
+
+### 3. PWA / Install Muxamil App
+- Upgraded manifest (official branding, maskable icon, app shortcuts,
+  scope, standalone, theme colors) + appleWebApp metadata + themeColor.
+- `usePwaInstall`: beforeinstallprompt capture, native prompt on click,
+  accepted/dismissed outcomes surfaced honestly, installed-state detection,
+  iOS Share → Add to Home Screen instructions instead of a fake button.
+- Install card on the Dashboard and a Settings → App section.
+- Service worker v3: cache-first only for content-hashed static assets
+  (bounded 120 entries, versioned caches purged on activation), network-first
+  documents with `/offline.html` fallback, `/api/*` and cross-origin traffic
+  never intercepted or cached (tokens/messages/admin content stay out of
+  the cache), skipWaiting + clients.claim for fresh deployments. Web Push
+  behaviour unchanged.
+
+### 4. Date-wise Posts Archive
+- Feed filter chips: All Posts / Today's / Yesterday's / Select Date
+  (calendar, 1990→today) / Clear filter.
+- Pakistan Standard Time (Asia/Karachi): the picked PKT date is converted
+  server-side to UTC boundaries; filtering happens in the database with the
+  existing keyset pagination; browser timezone never used; likes, views,
+  comments, pinned and permissions fully preserved.
+
+### 5. Social video embedding in posts
+- Admin post composer: optional "Add Video Link" (YouTube / Facebook /
+  Instagram / Vimeo) with live validation + preview and optional custom
+  thumbnail; flows through the existing publish/schedule/draft pipeline and
+  the post edit dialog.
+- Members see a lazy click-to-play 16:9 official embed inside the post with
+  a graceful unavailable fallback + external link.
+- Security: strict provider allowlist, embed URLs always generated
+  server-side, no arbitrary iframe HTML accepted, CSP frame-src/img-src
+  extended for exactly the official provider hosts (next.config.ts + proxy.ts).
+
+### Quality
+- 89 new unit tests (`scripts/test-new-features.ts`) covering YouTube
+  parsing, the social-video allowlist, PKT boundary math, status validation
+  and viewer-key privacy — all passing.
+- New files: 0 TypeScript errors, 0 ESLint errors (the pre-existing
+  codebase baseline of legacy lint findings is untouched).
+- Docs: `docs/ADVANCED-FEATURES.md` (operation guide).
+
 ## [1.0.0] — 2026-10-02 — “Production Final”
 
 The complete, hardened platform as shipped in the production ZIP.

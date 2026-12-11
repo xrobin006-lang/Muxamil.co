@@ -7,8 +7,7 @@ import { db } from "@/lib/wg/db";
 import { ApiError, handle, ok, requireAdmin, sanitizeText } from "@/lib/wg/api";
 import { saveUpload } from "@/lib/wg/uploads";
 import { logAudit } from "@/lib/wg/notify";
-import { isValidAspectRatio, ratioLabel, videoUrlValidationError } from "@/lib/wg/video";
-import { inspectVideoLink, DETECTION_SOURCE_LABELS, type DetectionSource } from "@/lib/wg/video-diag";
+import { inspectVideoLink, isValidAspectRatio, ratioLabel, videoUrlValidationError, DETECTION_SOURCE_LABELS, type DetectionSource } from "@/lib/wg/video";
 
 export async function POST(req: NextRequest) {
   return handle(async () => {

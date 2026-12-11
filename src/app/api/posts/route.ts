@@ -5,6 +5,8 @@ import { getActiveUser, requireAdmin } from '@/lib/auth'
 import { emitRealtime } from '@/lib/realtime'
 import { officialPostSchema, sanitizeLink } from '@/lib/validators'
 import { POST_SELECT, decoratePosts, type PostRowFull } from '@/lib/post-dto'
+import { parseDateFilter } from '@/lib/pkt'
+import { setPostVideoLink, getPostVideoLink } from '@/lib/post-video'
 
 /** Feed visibility: published now — drafts and future-scheduled posts are hidden. */
 const FEED_FILTERS = { is_published: true, notStatuses: ['scheduled', 'draft'] as const }
@@ -22,6 +24,8 @@ function feedQuery() {
  *   type       → post_type (article|announcement|tutorial|image|video|pdf|link|audio)
  *   pinned     → 'only' for pinned posts
  *   sort       → 'latest' (default, keyset cursor) | 'popular' (views desc, `page` offset)
+ *   date       → 'today' | 'yesterday' | 'YYYY-MM-DD' — Pakistan-local date
+ *               (Asia/Karachi) converted server-side to UTC boundaries
  */
 export async function GET(req: NextRequest) {
   return guard(async () => {
@@ -38,21 +42,33 @@ export async function GET(req: NextRequest) {
     const pinnedOnly = sp.get('pinned') === 'only'
     const page = Math.min(500, Math.max(0, parseInt(sp.get('page') || '0', 10) || 0))
     const cursor = sp.get('cursor')
-    const dateFrom = sp.get('dateFrom')
-    const dateTo = sp.get('dateTo')
-    if ((dateFrom && !Number.isFinite(Date.parse(dateFrom))) || (dateTo && !Number.isFinite(Date.parse(dateTo)))) {
-      return fail('Please provide a valid post date range.')
-    }
-    if (dateFrom && dateTo && Date.parse(dateFrom) >= Date.parse(dateTo)) {
-      return fail('The post date range is invalid.')
-    }
+
+    // Date-wise archive (spec Part 7): the client's calendar date is treated
+    // as Pakistan-local; boundaries are computed here — never from the
+    // browser's timezone. Filtering is server-side.
+    const dateFilter = parseDateFilter(sp.get('date'))
+    const dateRange =
+      dateFilter.kind === 'date'
+        ? (() => {
+            // PKT day X starts at X 00:00 +05:00 == (X-1) 19:00 UTC.
+            const start = new Date(Date.parse(`${dateFilter.date}T00:00:00Z`) - 5 * 60 * 60 * 1000)
+            const end = new Date(start.getTime() + 24 * 60 * 60 * 1000)
+            return { start: start.toISOString(), end: end.toISOString() }
+          })()
+        : null
 
     let query = feedQuery()
 
+    if (dateRange) {
+      query = query
+        .gte('created_at', dateRange.start)
+        .lt('created_at', dateRange.end)
+      // Date-filtered browsing is chronological paging — keyset cursor is
+      // still valid because it only further restricts created_at.
+    }
+
     if (q) query = query.or(`title.ilike.%${q}%,content.ilike.%${q}%`)
     if (type) query = query.eq('post_type', type)
-    if (dateFrom) query = query.gte('created_at', dateFrom)
-    if (dateTo) query = query.lt('created_at', dateTo)
     if (pinnedOnly) query = query.eq('is_pinned', true)
 
     if (categorySlug) {
@@ -246,6 +262,18 @@ export async function POST(req: NextRequest) {
       if (attError) throw new Error(attError.message)
     }
 
+    // Optional social video link (validated against the provider allowlist;
+    // embed URL generated server-side — spec Part 8).
+    let videoLinkError: string | null = null
+    if (input.videoLink?.url) {
+      try {
+        await setPostVideoLink(postId, input.videoLink.url, input.videoLink.thumbnailUrl ?? null)
+      } catch (e) {
+        videoLinkError = e instanceof Error ? e.message : 'Invalid video link.'
+      }
+    }
+    if (videoLinkError) return fail(videoLinkError)
+
     // Re-fetch with embeds so the DTO exactly matches GET's shape.
     const { data: created } = await supabase
       .from('mux_posts')
@@ -255,6 +283,7 @@ export async function POST(req: NextRequest) {
       .maybeSingle()
     if (created) {
       const [full] = await decoratePosts([created as unknown as PostRowFull], admin.id, { includeReal: true })
+      if (full) full.videoLink = await getPostVideoLink(postId)
       // Realtime only fires when the post is live immediately — drafts and
       // scheduled posts stay silent until they are actually published.
       if (isPublished) {
