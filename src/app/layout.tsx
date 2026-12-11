@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import Script from "next/script";
-import { Geist, Geist_Mono, Inter, Nunito, Noto_Nastaliq_Urdu } from "next/font/google";
+import { Geist, Geist_Mono, Inter, Nunito } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "@/components/ui/sonner";
 import { getLayoutBranding } from "@/lib/site-branding";
@@ -29,20 +29,6 @@ const inter = Inter({
   variable: "--font-inter",
   subsets: ["latin"],
   display: "swap",
-});
-
-// Noto Nastaliq Urdu — Urdu script for the Work Hub guide renderer. Loaded
-// via next/font (self-hosted at build time) instead of the previous
-// render-blocking fonts.googleapis.com <link> stylesheet in <head>.
-// preload is disabled: the font only renders on guide pages, so every other
-// page must not pay for it. Browsers fetch it on demand from the @font-face
-// rule in the CSS bundle.
-const nastaliq = Noto_Nastaliq_Urdu({
-  variable: "--font-nastaliq-web",
-  subsets: ["arabic"],
-  weight: ["400", "600", "700"],
-  display: "swap",
-  preload: false,
 });
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") || "https://muxamil.co";
@@ -91,6 +77,11 @@ export async function generateMetadata(): Promise<Metadata> {
     creator: siteName,
     icons,
     manifest: "/site.webmanifest",
+    appleWebApp: {
+      capable: true,
+      statusBarStyle: "black-translucent",
+      title: "Muxamil.co",
+    },
     alternates: { canonical: "/" },
     openGraph: {
       title,
@@ -114,6 +105,10 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: dark)", color: "#020817" },
+    { color: "#059669" },
+  ],
 };
 
 export default async function RootLayout({
@@ -136,8 +131,13 @@ export default async function RootLayout({
     // this flag is scoped to these two elements' attribute comparison only
     // and never affects children.
     <html lang="en" suppressHydrationWarning>
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;600;700&display=swap" />
+      </head>
       <body
-        className={`${geistSans.variable} ${geistMono.variable} ${inter.variable} ${nunito.variable} ${nastaliq.variable} antialiased bg-background text-foreground`}
+        className={`${geistSans.variable} ${geistMono.variable} ${inter.variable} ${nunito.variable} antialiased bg-background text-foreground`}
         suppressHydrationWarning
       >
         {/*

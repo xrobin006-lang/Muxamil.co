@@ -43,45 +43,27 @@ async function parse<T>(res: Response): Promise<T> {
   return data as T
 }
 
-/** Defensive timeout — a hung API call would otherwise leave the UI in its
- *  loading state forever. 45s accommodates slow mobile links and the largest
- *  JSON payloads (admin bulk imports) while still failing visibly. */
-const REQUEST_TIMEOUT_MS = 45_000
-
-function timedSignal(): { signal: AbortSignal; done: () => void } {
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
-  return { signal: controller.signal, done: () => clearTimeout(timer) }
-}
-
 export async function apiGet<T>(url: string): Promise<T> {
   let res: Response
-  const { signal, done } = timedSignal()
   try {
-    res = await fetch(url, { credentials: 'same-origin', signal })
+    res = await fetch(url, { credentials: 'same-origin' })
   } catch {
     throw new ApiError(NETWORK_ERROR, 0)
-  } finally {
-    done()
   }
   return parse<T>(res)
 }
 
 export async function apiJson<T>(url: string, method: 'POST' | 'PATCH' | 'PUT' | 'DELETE', body?: unknown): Promise<T> {
   let res: Response
-  const { signal, done } = timedSignal()
   try {
     res = await fetch(url, {
       method,
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json', ...csrfHeaders() },
       ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
-      signal,
     })
   } catch {
     throw new ApiError(NETWORK_ERROR, 0)
-  } finally {
-    done()
   }
   return parse<T>(res)
 }

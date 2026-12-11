@@ -1,6 +1,7 @@
 import { supabase } from '@/lib/supabase'
 import type { AttachmentDTO, CommentDTO, CtaButtonDTO, PostDTO } from '@/lib/types'
 import { AI_ACCOUNT_USERNAME } from '@/lib/types'
+import { getPostVideoLink } from '@/lib/post-video'
 
 // ---------------------------------------------------------------------------
 // Shared mux_posts row → PostDTO mapper (owner: BE-ENGAGE).
@@ -203,14 +204,23 @@ export async function decoratePosts(
   const likedSet = new Set(((likesRes.data ?? []) as { post_id: string }[]).map((r) => r.post_id))
   const savedSet = new Set(((savesRes.data ?? []) as { post_id: string }[]).map((r) => r.post_id))
 
-  return rows.map((r) =>
-    postOut(r, {
+  // Batch-fetch social video embeds (one KV read per post that has one).
+  const videoLinks = await Promise.all(
+    rows.map(async (r) => [r.id, await getPostVideoLink(r.id)] as const)
+  )
+  const videoByPost = new Map(videoLinks)
+
+  return rows.map((r) => {
+    const out = postOut(r, {
       commentsCount: commentsCount[r.id] ?? 0,
       isLiked: likedSet.has(r.id),
       isSaved: savedSet.has(r.id),
       ...(opts?.includeReal ? { includeReal: true } : {}),
     })
-  )
+    const video = videoByPost.get(r.id)
+    if (video) out.videoLink = video
+    return out
+  })
 }
 
 /** Attachments ordering (media first by sort_order, CTA rows last). */

@@ -689,13 +689,12 @@
  * (Guide Notes Management feature — Task R-f)
  * ------------------------------------------------------------------------ */
 
-/* Nastaliq stack for Urdu runs. The webfont is self-hosted via next/font in
- * the root layout (the --font-nastaliq-web variable — no render-blocking
- * CDN stylesheet) and degrades gracefully to the platform sans when
- * unavailable. Glyph-level fallback keeps Latin/digits inside mixed lines in
- * the platform font — only the Arabic-script glyphs use Nastaliq. */
+/* Nastaliq stack for Urdu runs. The webfont is loaded via <link> in the root
+ * layout and degrades gracefully to the platform sans when unavailable.
+ * Glyph-level fallback keeps Latin/digits inside mixed lines in the
+ * platform font — only the Arabic-script glyphs use Nastaliq. */
 .wg-root {
-  --font-nastaliq: var(--font-nastaliq-web), "Noto Nastaliq Urdu", "Urdu Typesetting", "Jameel Noori Nastaleeq", serif;
+  --font-nastaliq: "Noto Nastaliq Urdu", "Urdu Typesetting", "Jameel Noori Nastaleeq", serif;
 }
 
 .wg-root .guide-urdu{
@@ -773,3 +772,31 @@
   }
 }
 
+
+/* ---------------------------------------------------------------------------
+   Status ring pulse (ProfileAvatarWithStatus) — subtle, reduced-motion safe.
+   --------------------------------------------------------------------------- */
+@keyframes status-ring-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.45); }
+  50% { box-shadow: 0 0 0 4px rgba(16, 185, 129, 0); }
+}
+.status-ring-pulse {
+  animation: status-ring-pulse 2.2s ease-in-out infinite;
+}
+
+/* Full-screen status viewer — progress bar fill */
+@keyframes status-progress {
+  from { width: 0%; }
+  to { width: 100%; }
+}
+.status-progress-bar {
+  animation: status-progress linear forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status-ring-pulse { animation: none; }
+  .status-progress-bar { animation: none; width: 100%; }
+}
+
+/* Uploaded-video status progress fill (driven by --vid-progress var) */
+.video-progress-fill { transition: width 0.25s linear; }

@@ -25,10 +25,11 @@ export type View =
   | { name: 'community'; communityId: string }
   | { name: 'my-community' }
   | { name: 'settings' }
+  | { name: 'website-features' }
+  | { name: 'website-features-video'; slug: string }
   | { name: 'admin-dashboard' }
   | { name: 'admin-users'; filter?: string }
   | { name: 'admin-posts' }
-  | { name: 'admin-feature-content' }
   | { name: 'admin-categories' }
   | { name: 'admin-projects' }
   | { name: 'admin-store'; section?: 'products' | 'categories' | 'orders' | 'payments' | 'settings' | 'analytics' | 'dashboard' }
@@ -39,6 +40,8 @@ export type View =
   | { name: 'admin-communities' }
   | { name: 'admin-messages'; conversationId?: string; userId?: string }
   | { name: 'admin-settings'; section?: string }
+  | { name: 'admin-statuses' }
+  | { name: 'admin-website-features' }
   | { name: 'admin-work-guideline'; section: 'overview' | 'programs' | 'gmail-task' | 'card-rates' | 'guides' | 'videos' | 'submissions' | 'payments' | 'members' | 'branding' | 'payment-methods' | 'settings' | 'currency' | 'contact-messages' | 'activity' }
 
 interface AppState {

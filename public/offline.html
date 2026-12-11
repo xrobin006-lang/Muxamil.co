@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Offline — Muxamil.co</title>
+  <meta name="theme-color" content="#059669" />
+  <link rel="icon" href="/favicon-32.png" />
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: #020817;
+      color: #e2e8f0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .card {
+      max-width: 420px;
+      width: 100%;
+      text-align: center;
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 20px;
+      padding: 40px 28px;
+      background: rgba(255,255,255,0.03);
+    }
+    .icon {
+      width: 64px; height: 64px;
+      margin: 0 auto 20px;
+      border-radius: 18px;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(16,185,129,0.12);
+    }
+    .icon svg { width: 32px; height: 32px; stroke: #10b981; }
+    h1 { font-size: 20px; letter-spacing: -0.02em; margin-bottom: 8px; }
+    p { font-size: 14px; line-height: 1.6; color: #94a3b8; }
+    .retry {
+      margin-top: 24px;
+      display: inline-flex; align-items: center; gap: 8px;
+      background: #059669; color: #fff; font-weight: 600; font-size: 14px;
+      border: none; border-radius: 10px; padding: 10px 22px; cursor: pointer;
+    }
+    .retry:hover { background: #047857; }
+    .brand { margin-top: 26px; font-size: 12px; color: #64748b; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 20h.01" />
+        <path d="M2 8.82a15 15 0 0 1 20 0" />
+        <path d="M5 12.859a10 10 0 0 1 14 0" />
+        <path d="M8.5 16.429a5 5 0 0 1 7 0" />
+        <path d="m2 2 20 20" />
+      </svg>
+    </div>
+    <h1>You&rsquo;re offline</h1>
+    <p>Muxamil.co needs an internet connection to load your feed, chats and updates. Please reconnect and try again.</p>
+    <button class="retry" onclick="location.reload()">Try again</button>
+    <p class="brand">Muxamil.co — One Platform. Multiple Possibilities.</p>
+  </main>
+</body>
+</html>

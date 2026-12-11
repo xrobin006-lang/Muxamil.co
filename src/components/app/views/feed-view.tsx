@@ -27,7 +27,10 @@ import { useSocketEvent } from '@/hooks/use-realtime'
 import type { CategoryDTO, PostDTO, PublicSettings } from '@/lib/types'
 import { PostCard } from '../components/post-card'
 import { EmptyState } from '../components/empty-state'
-import { FeaturePanels } from '../components/feature-panels'
+import { StatusRow } from '../components/status-row'
+import { WebsiteFeaturesCard } from '../components/website-features-card'
+import { InstallAppCard } from '../components/install-app-card'
+import { PostsDateFilter } from '../components/posts-date-filter'
 
 type FeedResponse = { posts: PostDTO[]; nextCursor: string | null; hasMore?: boolean }
 type SettingsResponse = { settings: PublicSettings }
@@ -110,8 +113,8 @@ export default function FeedView() {
   const [q, setQ] = useState('')
   const [categorySlug, setCategorySlug] = useState<string | null>(null)
   const [sort, setSort] = useState<'latest' | 'popular'>('latest')
-  const [dateFilter, setDateFilter] = useState<'all' | 'today' | 'yesterday' | 'two-days' | 'custom'>('all')
-  const [customDate, setCustomDate] = useState('')
+  // Date-wise archive filter (Pakistan Standard Time, spec Part 7)
+  const [dateFilter, setDateFilter] = useState<string>('') // '' | 'today' | 'yesterday' | 'YYYY-MM-DD'
 
   useEffect(() => {
     const timer = setTimeout(() => setQ(searchInput.trim()), SEARCH_DEBOUNCE_MS)
@@ -139,7 +142,7 @@ export default function FeedView() {
 
   const bottomRef = useRef<HTMLDivElement>(null)
 
-  const filtersActive = q !== '' || categorySlug !== null || dateFilter !== 'all'
+  const filtersActive = q !== '' || categorySlug !== null || dateFilter !== ''
   const canLoadMore = sort === 'latest' ? nextCursor !== null : popularHasMore
 
   useEffect(() => {
@@ -172,19 +175,7 @@ export default function FeedView() {
       const params = new URLSearchParams({ limit: String(PAGE_LIMIT) })
       if (q) params.set('q', q)
       if (categorySlug) params.set('category', categorySlug)
-      if (dateFilter !== 'all') {
-        const selected = new Date()
-        if (dateFilter === 'custom' && customDate) {
-          const [year, month, day] = customDate.split('-').map(Number)
-          selected.setFullYear(year, month - 1, day)
-        } else if (dateFilter === 'yesterday') selected.setDate(selected.getDate() - 1)
-        else if (dateFilter === 'two-days') selected.setDate(selected.getDate() - 2)
-        const start = new Date(selected.getFullYear(), selected.getMonth(), selected.getDate())
-        const end = new Date(start)
-        end.setDate(end.getDate() + 1)
-        params.set('dateFrom', start.toISOString())
-        params.set('dateTo', end.toISOString())
-      }
+      if (dateFilter) params.set('date', dateFilter)
       if (sort === 'popular') {
         params.set('sort', 'popular')
         if (typeof extra?.popularPage === 'number') params.set('page', String(extra.popularPage))
@@ -193,7 +184,7 @@ export default function FeedView() {
       }
       return params
     },
-    [q, categorySlug, sort, dateFilter, customDate],
+    [q, categorySlug, sort, dateFilter],
   )
 
   const loadFeed = useCallback(async () => {
@@ -422,8 +413,7 @@ export default function FeedView() {
     setSearchInput('')
     setQ('')
     setCategorySlug(null)
-    setDateFilter('all')
-    setCustomDate('')
+    setDateFilter('')
   }
 
   const pinnedIds = new Set(pinned.map((p) => p.id))
@@ -442,6 +432,9 @@ export default function FeedView() {
 
   return (
     <div className="space-y-5">
+      {/* Status Updates row — WhatsApp-style 24h statuses (spec Part 4) */}
+      <StatusRow />
+
       {/* Welcome strip — hero-lite card tinted with the platform's brand */}
       <section
         className="relative overflow-hidden rounded-2xl border border-primary/15 bg-primary/[0.05] p-4 shadow-sm sm:p-5"
@@ -486,8 +479,6 @@ export default function FeedView() {
       </section>
 
       {/* Filter bar — search, category chips, sort */}
-      <FeaturePanels />
-
       <section className="space-y-3" aria-label="Feed filters">
         <div className="relative">
           <Search
@@ -512,22 +503,6 @@ export default function FeedView() {
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
           )}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto pb-1" role="group" aria-label="Filter posts by date">
-            {([
-              ['all', 'All Posts'], ['today', 'Today'], ['yesterday', 'Yesterday'], ['two-days', '2 Days Ago'],
-            ] as const).map(([value, label]) => (
-              <button key={value} type="button" onClick={() => setDateFilter(value)} aria-pressed={dateFilter === value}
-                className={cn('h-8 shrink-0 rounded-full border px-3 text-xs font-medium transition-colors', dateFilter === value ? 'border-primary bg-primary text-primary-foreground' : 'bg-background text-muted-foreground hover:border-primary/40')}>
-                {label}
-              </button>
-            ))}
-          </div>
-          <label className="relative inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-medium text-muted-foreground hover:border-primary/40">
-            <CalendarDays className="h-3.5 w-3.5" /> Choose Date
-            <input aria-label="Choose post date" type="date" value={customDate} onChange={(e) => { setCustomDate(e.target.value); setDateFilter(e.target.value ? 'custom' : 'all') }} className="absolute inset-0 cursor-pointer opacity-0" />
-          </label>
         </div>
         <div className="flex items-center gap-3">
           <div
@@ -577,7 +552,15 @@ export default function FeedView() {
             ))}
           </div>
         </div>
+        {/* Date-wise archive (PKT calendar) — spec Part 7 */}
+        <PostsDateFilter value={dateFilter} onChange={setDateFilter} />
       </section>
+
+      {/* Website Features — the ONE homepage entry card (spec §5.2) */}
+      <WebsiteFeaturesCard />
+
+      {/* Install Muxamil App — compact, unobtrusive (spec §6.3) */}
+      <InstallAppCard compact />
 
       {/* Pinned rail — only when no filters are active */}
       {!filtersActive && pinned.length > 0 && !loading && !failed && (

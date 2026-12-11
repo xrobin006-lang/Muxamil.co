@@ -179,6 +179,3 @@ health check against it).
 - [ ] `bash scripts/security-audit.sh` → PASS
 - [ ] Store → product page → terms checkbox → download links revealed
 - [ ] Dark mode toggle + mobile width (390px) — no horizontal overflow
-- [ ] **Supabase SMTP configured** (Project Settings → Authentication → SMTP
-      Settings) and a Work Hub forgot-password request delivers a real reset
-      email (see ENVIRONMENT.md § Supabase SMTP)
