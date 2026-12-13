@@ -6,7 +6,7 @@
   "scope": "/",
   "display": "standalone",
   "background_color": "#020817",
-  "theme_color": "#059669",
+  "theme_color": "#7c3aed",
   "orientation": "portrait-primary",
   "categories": ["social", "communication", "news"],
   "icons": [

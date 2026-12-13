@@ -34,3 +34,6 @@ node_modules/
 .vercel/
 *.log
 /src/generated/wg-prisma/
+
+# TypeScript build artifacts
+*.tsbuildinfo

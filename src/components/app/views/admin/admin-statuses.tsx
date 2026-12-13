@@ -7,8 +7,10 @@ import {
   Clock,
   Eye,
   EyeOff,
+  Globe2,
   History,
   Image as ImageIcon,
+  Info,
   Link2,
   Loader2,
   Plus,
@@ -24,7 +26,6 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
-import { Switch } from '@/components/ui/switch'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
@@ -49,15 +50,24 @@ import type { StatusItemDTO, StatusViewerDTO } from '@/lib/types'
  * Three tabs:
  *   • Active — live statuses: extend expiry, hide, delete
  *   • Expired/Hidden — history: restore, delete
- *   • Permissions — global switch, grant/revoke member publishing, viewer lists
+ *   • Permissions — global publishing mode (all members / selected / off),
+ *     grant/revoke individual member publishing, viewer lists. Individual
+ *     grants survive every mode change — nothing is ever erased.
  */
 
 type AdminStatus = StatusItemDTO & { userId: string; hidden: boolean; expired: boolean; author: { fullName: string; username: string | null; avatarUrl: string | null } | null }
 type ListResponse = { statuses: AdminStatus[] }
-type SettingsResponse = { settings: { publishingEnabled: boolean } }
+type SettingsResponse = { settings: { publishingEnabled: boolean; publishingMode?: 'all-members' | 'individual' | 'disabled' } }
 type PermittedResponse = { permitted: Array<{ userId: string; fullName: string; username: string | null; avatarUrl: string | null; grantedAt: string }> }
 type UsersResponse = { users: Array<{ id: string; fullName: string; username: string | null; avatarUrl: string | null; role: string }> }
 type ViewersResponse = { viewers: StatusViewerDTO[] | null }
+
+/** Legacy-compatible mode normaliser (module scope — pure function). Old
+ *  rows may lack publishingMode; derive it from the legacy boolean then. */
+function normalizePublishingMode(s: SettingsResponse['settings']): 'all-members' | 'individual' | 'disabled' {
+  const m = s.publishingMode
+  return m === 'all-members' || m === 'individual' || m === 'disabled' ? m : s.publishingEnabled ? 'individual' : 'disabled'
+}
 
 const KIND_ICON = {
   image: ImageIcon,
@@ -67,8 +77,50 @@ const KIND_ICON = {
   link: Link2,
 } as const
 
-export default function AdminStatuses() {
-  const [tab, setTab] = useState<'active' | 'history' | 'permissions'>('active')
+/** One selectable global-publishing mode option (spec §9A). */
+function ModeCard({
+  active,
+  title,
+  description,
+  onClick,
+}: {
+  active: boolean
+  title: string
+  description: string
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={active}
+      onClick={onClick}
+      className={cn(
+        'rounded-xl border p-3.5 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        active
+          ? 'border-primary/60 bg-primary/[0.05] shadow-sm'
+          : 'border-border bg-background hover:border-primary/30',
+      )}
+    >
+      <span className="flex items-center gap-2">
+        <span
+          className={cn(
+            'flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2',
+            active ? 'border-primary' : 'border-muted-foreground/40',
+          )}
+          aria-hidden="true"
+        >
+          {active && <span className="h-2 w-2 rounded-full bg-primary" />}
+        </span>
+        <span className={cn('text-sm font-semibold', active ? 'text-primary' : 'text-foreground')}>{title}</span>
+      </span>
+      <span className="mt-1 block pl-6 text-xs leading-relaxed text-muted-foreground">{description}</span>
+    </button>
+  )
+}
+
+export default function AdminStatuses({ initialTab }: { initialTab?: 'active' | 'history' | 'permissions' } = {}) {
+  const [tab, setTab] = useState<'active' | 'history' | 'permissions'>(initialTab ?? 'active')
   const [items, setItems] = useState<AdminStatus[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
@@ -76,7 +128,7 @@ export default function AdminStatuses() {
   const loadSeq = useRef(0)
 
   // Permissions tab state
-  const [publishingEnabled, setPublishingEnabled] = useState(true)
+  const [publishingMode, setPublishingMode] = useState<'all-members' | 'individual' | 'disabled'>('individual')
   const [permitted, setPermitted] = useState<PermittedResponse['permitted']>([])
   const [userSearch, setUserSearch] = useState('')
   const [userResults, setUserResults] = useState<UsersResponse['users']>([])
@@ -102,7 +154,7 @@ export default function AdminStatuses() {
       ])
       if (seq !== loadSeq.current) return
       setItems(list.statuses)
-      setPublishingEnabled(settings.settings.publishingEnabled)
+      setPublishingMode(normalizePublishingMode(settings.settings))
       setPermitted(perms.permitted)
     } catch (err) {
       if (seq === loadSeq.current) toast.error(err instanceof Error ? err.message : 'Could not load statuses.')
@@ -210,10 +262,20 @@ export default function AdminStatuses() {
     }
   }
 
-  const togglePublishing = async (enabled: boolean) => {
-    setPublishingEnabled(enabled) // optimistic
-    const done = await patch({ settings: { publishingEnabled: enabled } }, enabled ? 'Status publishing enabled.' : 'Status publishing disabled.')
-    if (!done) setPublishingEnabled(!enabled)
+  /** Mode setter — writes the real server-side setting (not just the UI). */
+  const setMode = async (mode: 'all-members' | 'individual' | 'disabled') => {
+    if (mode === publishingMode) return
+    const prev = publishingMode
+    setPublishingMode(mode) // optimistic
+    const done = await patch(
+      { settings: { publishingMode: mode } },
+      mode === 'all-members'
+        ? 'All members can now publish statuses.'
+        : mode === 'individual'
+          ? 'Selected-members mode enabled. Individual grants apply.'
+          : 'Status publishing disabled for members.',
+    )
+    if (!done) setPublishingMode(prev)
   }
 
   const grantOrRevoke = async (userId: string, granted: boolean) => {
@@ -399,25 +461,73 @@ export default function AdminStatuses() {
           </ul>
         )
       ) : (
-        /* Permissions tab */
+        /* Permissions tab — three clearly-labelled groups (spec §9B):
+           1) Global publishing access  2) Individual member permissions
+           3) Permitted publishers. Switching the global mode never erases
+           individual grants — they stay saved and reactivate when the
+           mode returns to 'individual'. */
         <div className="space-y-5">
-          {/* Global switch */}
-          <div className="flex items-center justify-between rounded-xl border bg-card p-4">
-            <div className="min-w-0">
-              <Label htmlFor="publishing-switch" className="text-sm font-semibold">Status publishing</Label>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                Master switch for member status publishing. Admins can always publish.
-              </p>
-            </div>
-            <Switch id="publishing-switch" checked={publishingEnabled} onCheckedChange={(v) => void togglePublishing(v)} />
-          </div>
-
-          {/* Grant via search */}
-          <div className="space-y-3 rounded-xl border bg-card p-4">
+          {/* 1 — Global publishing access */}
+          <section className="space-y-3 rounded-xl border bg-card p-4">
             <div className="flex items-center gap-2">
-              <UserPlus className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-              <h3 className="text-sm font-semibold">Grant publishing permission</h3>
+              <Globe2 className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+              <h3 className="text-sm font-semibold">1 · Global publishing access</h3>
             </div>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Choose how members earn status publishing. Admins can always publish, regardless of the mode.
+            </p>
+            <div className="grid gap-2.5" role="radiogroup" aria-label="Global publishing mode">
+              <ModeCard
+                active={publishingMode === 'all-members'}
+                title="Allow all users to publish statuses"
+                description="Every eligible registered member can publish. New members automatically receive access — no individual grants needed. Blocked members are excluded."
+                onClick={() => void setMode('all-members')}
+              />
+              <ModeCard
+                active={publishingMode === 'individual'}
+                title="Selected members only"
+                description="The original system: only members you explicitly grant below can publish. Previously granted permissions remain saved and take effect again here."
+                onClick={() => void setMode('individual')}
+              />
+              <ModeCard
+                active={publishingMode === 'disabled'}
+                title="Disabled — admins only"
+                description="Nobody except admins can publish. Any existing individual grants stay stored and reactivate when you switch back."
+                onClick={() => void setMode('disabled')}
+              />
+            </div>
+            <p className={cn(
+              'rounded-lg border p-3 text-xs leading-relaxed',
+              publishingMode === 'all-members'
+                ? 'border-emerald-500/25 bg-emerald-500/[0.05] text-emerald-700 dark:text-emerald-400'
+                : 'bg-muted/50 text-muted-foreground',
+            )}>
+              {publishingMode === 'all-members'
+                ? 'All website members can currently publish. Individual grants below are inactive in this mode but remain saved.'
+                : publishingMode === 'individual'
+                  ? 'All Website Members is OFF — only Selected Members (granted below) can publish.'
+                  : 'Status publishing is disabled for members. Admins can still publish from the Active tab.'}
+            </p>
+          </section>
+
+          {/* 2 — Individual member permissions */}
+          <section className="space-y-3 rounded-xl border bg-card p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <UserPlus className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                <h3 className="text-sm font-semibold">2 · Individual member permissions</h3>
+              </div>
+              {publishingMode !== 'individual' && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-[11px] font-medium text-muted-foreground">
+                  <Info className="h-3 w-3" aria-hidden="true" />
+                  Inactive in this mode
+                </span>
+              )}
+            </div>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Grant or revoke publishing for individual members. Grants are stored permanently — they apply whenever the
+              mode is “Selected members only”.
+            </p>
             <div className="relative max-w-sm">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
               <Input
@@ -445,17 +555,27 @@ export default function AdminStatuses() {
                 ))}
               </ul>
             )}
-          </div>
+          </section>
 
-          {/* Permitted users */}
-          <div className="space-y-3 rounded-xl border bg-card p-4">
+          {/* 3 — Permitted publishers */}
+          <section className="space-y-3 rounded-xl border bg-card p-4">
             <div className="flex items-center gap-2">
               <Users className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-              <h3 className="text-sm font-semibold">Permitted publishers ({permitted.length})</h3>
+              <h3 className="text-sm font-semibold">3 · Permitted publishers ({permitted.length})</h3>
             </div>
+            {publishingMode === 'individual' ? (
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                These members can publish right now. Admin permissions are separate — admins always publish.
+              </p>
+            ) : (
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                Saved individual grants (currently inactive — the global mode decides). They reactivate when you switch
+                to “Selected members only”.
+              </p>
+            )}
             {permitted.length === 0 ? (
               <p className="rounded-lg border border-dashed p-4 text-center text-xs text-muted-foreground">
-                No members have publishing permission yet. Only admins can publish statuses.
+                No individual grants saved yet.
               </p>
             ) : (
               <ul className="divide-y rounded-lg border">
@@ -474,7 +594,7 @@ export default function AdminStatuses() {
                 ))}
               </ul>
             )}
-          </div>
+          </section>
         </div>
       )}
 

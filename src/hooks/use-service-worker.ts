@@ -15,7 +15,10 @@ export function useServiceWorker(): void {
     if (registered) return
     registered = true
     if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return
-    // window.load timing keeps first paint unblocked.
+    // Register on window.load so first paint is unblocked — but when the
+    // document is already complete (client-side navigations, hydrations on a
+    // cached document), register immediately instead of waiting for a load
+    // event that will never fire.
     const register = () => {
       navigator.serviceWorker
         .register('/sw.js', { scope: '/' })

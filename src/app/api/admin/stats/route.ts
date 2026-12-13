@@ -140,8 +140,29 @@ export async function GET() {
       totalNotifications,
     }
 
+    // ---- admin-optimization additions (additive; served on the same
+    // endpoint so the dashboard keeps using ONE request) ----
+    // Members who joined in the last 7 days (dashboard "New members" card).
+    const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
+    const [newUsersRes, openReportsRes] = await Promise.all([
+      supabase
+        .from('mux_profiles')
+        .select('*', { count: 'exact', head: true })
+        .gte('created_at', weekAgo),
+      supabase
+        .from('user_activity')
+        .select('id', { count: 'exact', head: true })
+        .eq('action', 'dm.report')
+        .contains('meta', { status: 'open' }),
+    ])
+    const openReports = openReportsRes.count ?? 0
+    if (newUsersRes.error) throw new Error(newUsersRes.error.message)
+    if (openReportsRes.error) throw new Error(openReportsRes.error.message)
+
     return ok({
       ...stats,
+      newUsers: newUsersRes.count ?? 0,
+      openReports,
       store: storeStats,
       projects: projectStats,
       recentUsers: ((recent as ProfileRow[]) ?? []).map((u) => ({

@@ -800,3 +800,86 @@
 
 /* Uploaded-video status progress fill (driven by --vid-progress var) */
 .video-progress-fill { transition: width 0.25s linear; }
+
+
+/* ===========================================================================
+   MUXAMIL LEARNING HUB + PWA INSTALL CARD — premium purple suite (v1.3)
+   Lightweight CSS only; every animation respects prefers-reduced-motion.
+   =========================================================================== */
+
+/* Slow ambient purple drift behind the Learning Hub card */
+@keyframes mux-hub-aurora {
+  0%   { transform: translate3d(-6%, -4%, 0) scale(1);    opacity: .55; }
+  50%  { transform: translate3d(5%, 4%, 0) scale(1.12);   opacity: .8; }
+  100% { transform: translate3d(-6%, -4%, 0) scale(1);    opacity: .55; }
+}
+@keyframes mux-hub-aurora-2 {
+  0%   { transform: translate3d(8%, 6%, 0) scale(1.1);     opacity: .4; }
+  50%  { transform: translate3d(-5%, -3%, 0) scale(1);     opacity: .7; }
+  100% { transform: translate3d(8%, 6%, 0) scale(1.1);     opacity: .4; }
+}
+.mux-hub-aurora-1 { animation: mux-hub-aurora 14s ease-in-out infinite; }
+.mux-hub-aurora-2 { animation: mux-hub-aurora-2 19s ease-in-out infinite; }
+
+/* Animated border glow (rotating conic light) */
+@keyframes mux-border-glow {
+  0%   { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
+.mux-border-glow {
+  background: linear-gradient(110deg,
+    rgba(124, 58, 237, .55) 0%,
+    rgba(139, 92, 246, .22) 28%,
+    rgba(124, 58, 237, .06) 50%,
+    rgba(167, 139, 250, .30) 72%,
+    rgba(124, 58, 237, .55) 100%);
+  background-size: 200% 100%;
+  animation: mux-border-glow 9s linear infinite;
+}
+
+/* Play badge: gentle pulse + soft glow */
+@keyframes mux-play-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(167, 139, 250, .0),  0 8px 24px -10px rgba(124, 58, 237, .55); }
+  50%      { box-shadow: 0 0 0 7px rgba(167, 139, 250, .14), 0 10px 28px -10px rgba(124, 58, 237, .75); }
+}
+.mux-play-pulse { animation: mux-play-pulse 2.8s ease-in-out infinite; }
+
+/* Heading entrance: fade-in + subtle upward rise (runs once) */
+@keyframes mux-rise-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.mux-rise-in     { animation: mux-rise-in .5s ease-out both; }
+.mux-rise-in-2   { animation: mux-rise-in .5s ease-out .07s both; }
+.mux-rise-in-3   { animation: mux-rise-in .5s ease-out .14s both; }
+
+/* Soft card entrance */
+@keyframes mux-card-in {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.mux-card-in { animation: mux-card-in .45s ease-out both; }
+
+/* Install button: very subtle icon motion on hover */
+@keyframes mux-dl-nudge {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(1.5px); }
+}
+.mux-install-btn:hover .mux-dl-icon { animation: mux-dl-nudge 1.6s ease-in-out infinite; }
+
+/* Installed-state checkmark draw */
+@keyframes mux-check-in {
+  from { transform: scale(.6); opacity: 0; }
+  to   { transform: scale(1);  opacity: 1; }
+}
+.mux-check-in { animation: mux-check-in .35s ease-out both; }
+
+/* Reduced motion: everything above becomes static (content unaffected). */
+@media (prefers-reduced-motion: reduce) {
+  .mux-hub-aurora-1, .mux-hub-aurora-2, .mux-border-glow, .mux-play-pulse,
+  .mux-rise-in, .mux-rise-in-2, .mux-rise-in-3, .mux-card-in,
+  .mux-install-btn:hover .mux-dl-icon, .mux-check-in {
+    animation: none !important;
+    transition: none !important;
+  }
+}

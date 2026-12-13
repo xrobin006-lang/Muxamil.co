@@ -34,7 +34,8 @@ const CSP = [
   "font-src 'self' data: https://fonts.gstatic.com",
   // Embedded social videos in posts (spec Part 8) + Learning Hub player:
   // official provider embeds only — never arbitrary origins.
-  "frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com https://www.facebook.com https://www.instagram.com",
+  // Learning Hub hosted players (v1.3): Bunny Stream + Cloudflare Stream.
+  "frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com https://www.facebook.com https://www.instagram.com https://iframe.mediadelivery.net https://customer-*.cloudflarestream.com",
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",

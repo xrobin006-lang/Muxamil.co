@@ -36,6 +36,8 @@ import {
   Wallet,
   Inbox,
   Coins,
+  CircleDot,
+  MonitorPlay,
 } from 'lucide-react'
 import {
   Command,
@@ -75,6 +77,9 @@ const NAV_ENTRIES: Entry[] = [
   { label: 'Analytics', icon: BarChart3, keywords: 'views signups charts trends top posts', view: { name: 'admin-analytics' } },
   { label: 'Messages', icon: MessagesSquare, keywords: 'admin chat inbox conversations members support', view: { name: 'admin-messages' } },
   { label: 'Official Posts', icon: FileText, keywords: 'announcements create publish draft schedule pin', view: { name: 'admin-posts' } },
+  { label: 'Status Management', icon: CircleDot, keywords: 'statuses 24h whatsapp story ring publish moderate hide restore extend', view: { name: 'admin-statuses' } },
+  { label: 'Status Permissions', icon: KeyRound, keywords: 'grant revoke publishing permission members global allow all selected', view: { name: 'admin-statuses', tab: 'permissions' } },
+  { label: 'Website Features', icon: MonitorPlay, keywords: 'tutorials learning hub videos guides youtube library categories watch', view: { name: 'admin-website-features' } },
   { label: 'Categories', icon: Tags, keywords: 'topics explore organize post groups', view: { name: 'admin-categories' } },
   { label: 'Projects', icon: FolderKanban, keywords: 'project showcase logo banner website video featured publish order explore', view: { name: 'admin-projects' } },
   { label: 'CTA Buttons', icon: Link2, keywords: 'links buttons destinations clicks cta', view: { name: 'admin-links' } },
@@ -119,6 +124,9 @@ const SETTINGS_ENTRIES: Entry[] = [
 const ACTION_ENTRIES: Entry[] = [
   { label: 'Create official post', icon: Plus, keywords: 'new announcement write compose publish', view: { name: 'admin-posts' } },
   { label: 'Create project', icon: Plus, keywords: 'new project add showcase portfolio', view: { name: 'admin-projects' } },
+  { label: 'Add website tutorial', icon: Plus, keywords: 'new guide video learning hub youtube teach how to', view: { name: 'admin-website-features', create: true } },
+  { label: 'Review work submissions', icon: FileSearch, keywords: 'queue pending approve reject correction gift card gmail', view: { name: 'admin-work-guideline', section: 'submissions' } },
+  { label: 'Open payment queue', icon: Banknote, keywords: 'payout approved awaiting pay ledger 24 hours', view: { name: 'admin-work-guideline', section: 'payments' } },
   { label: 'Search users', icon: Search, keywords: 'find member look up account', view: { name: 'admin-users' } },
 ]
 
