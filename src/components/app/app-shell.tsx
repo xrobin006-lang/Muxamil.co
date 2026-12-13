@@ -32,6 +32,11 @@ import {
   FolderKanban,
   Store as StoreIcon,
   Package,
+  ShoppingBag,
+  CreditCard,
+  BadgeCheck,
+  KeyRound,
+  Plus,
   BookOpen,
   ArrowUpRight,
   GraduationCap,
@@ -148,6 +153,10 @@ const MEMBER_MOBILE_NAV: NavItem[] = [
 /**
  * Admin navigation, organized into logical sections. Work Hub management is
  * mounted natively in this same console and uses the shared Muxamil session.
+ *
+ * Organization follows the global-control spec §10: related operations are
+ * grouped so frequent paths stay shallow. NOTHING was removed — every item
+ * that existed before this reorganization is still present exactly once.
  */
 const ADMIN_NAV_GROUPS: NavGroup[] = [
   {
@@ -158,44 +167,38 @@ const ADMIN_NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
-    label: 'Communication',
+    label: 'Store Management',
     items: [
-      { label: 'Messages', icon: MessagesSquare, view: { name: 'admin-messages' }, badge: 'messages' },
+      { label: 'Store', icon: StoreIcon, view: { name: 'admin-store' } },
+      { label: 'Products', icon: Package, view: { name: 'admin-store', section: 'products' } },
+      { label: 'Orders', icon: ShoppingBag, view: { name: 'admin-store', section: 'orders' } },
+      { label: 'Store Payments', icon: CreditCard, view: { name: 'admin-store', section: 'payments' } },
     ],
   },
   {
-    label: 'Content',
+    label: 'Members & Community',
+    items: [
+      { label: 'All Users', icon: UserCheck, view: { name: 'admin-users' } },
+      { label: 'Communities', icon: UsersRound, view: { name: 'admin-communities' } },
+      { label: 'Blue Tick & Verification', icon: BadgeCheck, view: { name: 'admin-users', filter: 'verified' } },
+      { label: 'Roles & Permissions', icon: KeyRound, view: { name: 'admin-users', filter: 'admins' } },
+    ],
+  },
+  {
+    label: 'Content & Website Features',
     items: [
       { label: 'Official Posts', icon: FileText, view: { name: 'admin-posts' } },
-      { label: 'Statuses', icon: CircleDot, view: { name: 'admin-statuses' } },
+      { label: 'Status Management', icon: CircleDot, view: { name: 'admin-statuses' } },
       { label: 'Website Features', icon: MonitorPlay, view: { name: 'admin-website-features' } },
+      { label: 'Add Website Tutorial', icon: Plus, view: { name: 'admin-website-features', create: true } },
+      { label: 'Status Permissions', icon: KeyRound, view: { name: 'admin-statuses', tab: 'permissions' } },
       { label: 'Categories', icon: Tags, view: { name: 'admin-categories' } },
       { label: 'Projects', icon: FolderKanban, view: { name: 'admin-projects' } },
       { label: 'CTA Buttons', icon: Link2, view: { name: 'admin-links' } },
     ],
   },
   {
-    label: 'Store',
-    items: [
-      { label: 'Store', icon: StoreIcon, view: { name: 'admin-store' } },
-    ],
-  },
-  {
-    label: 'Members',
-    items: [
-      { label: 'Users', icon: UserCheck, view: { name: 'admin-users' } },
-      { label: 'Communities', icon: UsersRound, view: { name: 'admin-communities' } },
-    ],
-  },
-  {
-    label: 'Review & Safety',
-    items: [
-      { label: 'Approvals', icon: CheckCircle2, view: { name: 'admin-approvals' }, badge: 'approvals' },
-      { label: 'Moderation', icon: ShieldBan, view: { name: 'admin-moderation' } },
-    ],
-  },
-  {
-    label: 'Work Hub · Programs & Learning',
+    label: 'Work Guideline · Programs & Learning',
     items: [
       { label: 'Work Hub Overview', icon: LayoutDashboard, view: { name: 'admin-work-guideline', section: 'overview' } },
       { label: 'Microsoft Rewards', icon: GraduationCap, view: { name: 'admin-work-guideline', section: 'programs' } },
@@ -206,27 +209,37 @@ const ADMIN_NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
-    label: 'Work Hub · Operations',
+    label: 'Work Guideline · Submissions & Payments',
     items: [
-      { label: 'Submissions', icon: FileSearch, view: { name: 'admin-work-guideline', section: 'submissions' } },
-      { label: 'Payments & Payouts', icon: Banknote, view: { name: 'admin-work-guideline', section: 'payments' } },
+      { label: 'Submission Center', icon: FileSearch, view: { name: 'admin-work-guideline', section: 'submissions' } },
+      { label: 'Payment Queue', icon: Banknote, view: { name: 'admin-work-guideline', section: 'payments' } },
       { label: 'Work Hub Members', icon: UserCheck, view: { name: 'admin-work-guideline', section: 'members' } },
-      { label: 'Contact Messages', icon: Inbox, view: { name: 'admin-work-guideline', section: 'contact-messages' } },
     ],
   },
   {
-    label: 'Work Hub · Configuration',
+    label: 'Work Guideline · Configuration & Support',
     items: [
       { label: 'Branding & Content', icon: Palette, view: { name: 'admin-work-guideline', section: 'branding' } },
       { label: 'Payout Methods', icon: Wallet, view: { name: 'admin-work-guideline', section: 'payment-methods' } },
       { label: 'Website Settings', icon: SettingsIcon, view: { name: 'admin-work-guideline', section: 'settings' } },
       { label: 'Currency Settings', icon: Coins, view: { name: 'admin-work-guideline', section: 'currency' } },
+      { label: 'Contact Messages', icon: Inbox, view: { name: 'admin-work-guideline', section: 'contact-messages' } },
       { label: 'Work Hub Activity Log', icon: History, view: { name: 'admin-work-guideline', section: 'activity' } },
     ],
   },
   {
-    label: 'Settings',
-    items: [{ label: 'Platform Settings', icon: SettingsIcon, view: { name: 'admin-settings' } }],
+    label: 'Communication & Support',
+    items: [
+      { label: 'Master Chat', icon: MessagesSquare, view: { name: 'admin-messages' }, badge: 'messages' },
+      { label: 'Approvals', icon: CheckCircle2, view: { name: 'admin-approvals' }, badge: 'approvals' },
+      { label: 'Reports & Complaints', icon: ShieldBan, view: { name: 'admin-moderation' } },
+    ],
+  },
+  {
+    label: 'Global Website Control',
+    items: [
+      { label: 'Platform Settings', icon: SettingsIcon, view: { name: 'admin-settings' } },
+    ],
   },
 ]
 
@@ -384,8 +397,19 @@ export default function AppShell({ onLogout }: { onLogout: () => void }) {
 
   const isActive = (item: NavItem) => {
     if (view.name !== item.view.name) return false
+    // Param'd views highlight only their matching entry (e.g. the Store rail
+    // splits into Products/Orders/Payments; Statuses splits by tab).
     if (view.name === 'admin-work-guideline' && item.view.name === 'admin-work-guideline') {
       return view.section === item.view.section
+    }
+    if (view.name === 'admin-store' && item.view.name === 'admin-store') {
+      return view.section === item.view.section
+    }
+    if (view.name === 'admin-statuses' && item.view.name === 'admin-statuses') {
+      return view.tab === item.view.tab
+    }
+    if (view.name === 'admin-website-features' && item.view.name === 'admin-website-features') {
+      return view.create === item.view.create
     }
     return true
   }
@@ -927,9 +951,9 @@ function CurrentView() {
     case 'admin-settings':
       return <AdminSettings initialSection={view.section} />
     case 'admin-statuses':
-      return <AdminStatuses />
+      return <AdminStatuses initialTab={view.tab} />
     case 'admin-website-features':
-      return <AdminWebsiteFeatures />
+      return <AdminWebsiteFeatures initialCreate={view.create} initialTab={view.tab} />
     case 'admin-work-guideline':
       return <AdminWorkGuideline section={view.section} />
     default:

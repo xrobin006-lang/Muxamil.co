@@ -24,7 +24,7 @@ export async function GET(req: NextRequest) {
   return guard(async () => {
     // Signed-in or anonymous both see the public library (spec §5.1) — the
     // endpoint is public; no auth error for visitors.
-    await getActiveUser().catch(() => null)
+    const user = await getActiveUser().catch(() => null)
 
     const [categories, videos, settings] = await Promise.all([
       listWfCategories(),
@@ -56,6 +56,27 @@ export async function GET(req: NextRequest) {
         ? settings.featuredSlug
         : videoDtos.find((v) => v.isFeatured)?.slug ?? videoDtos[0]?.slug ?? null
 
-    return ok({ categories: catDtos, videos: videoDtos, featuredSlug })
+    // v1.3: the caller's own progress + bookmarks ride along in the same
+    // response (one round trip; anonymous visitors get neither).
+    let progress: Array<Record<string, unknown>> | undefined
+    let bookmarkedSlugs: string[] | undefined
+    if (user) {
+      const { listProgressForUser, listBookmarks } = await import('@/lib/learning/learning-store')
+      const [prog, bookmarks] = await Promise.all([
+        listProgressForUser(user.id).catch(() => []),
+        listBookmarks(user.id).catch(() => []),
+      ])
+      progress = prog.map((p) => ({
+        videoSlug: p.videoSlug,
+        positionSeconds: p.positionSeconds,
+        durationSeconds: p.durationSeconds,
+        completionPct: p.completionPct,
+        completed: p.completed,
+        updatedAt: p.updatedAt,
+      }))
+      bookmarkedSlugs = bookmarks.map((b) => b.videoSlug)
+    }
+
+    return ok({ categories: catDtos, videos: videoDtos, featuredSlug, ...(progress ? { progress } : {}), ...(bookmarkedSlugs ? { bookmarkedSlugs } : {}) })
   })
 }

@@ -40,8 +40,8 @@ export type View =
   | { name: 'admin-communities' }
   | { name: 'admin-messages'; conversationId?: string; userId?: string }
   | { name: 'admin-settings'; section?: string }
-  | { name: 'admin-statuses' }
-  | { name: 'admin-website-features' }
+  | { name: 'admin-statuses'; tab?: 'active' | 'history' | 'permissions' }
+  | { name: 'admin-website-features'; create?: boolean; tab?: 'videos' | 'categories' }
   | { name: 'admin-work-guideline'; section: 'overview' | 'programs' | 'gmail-task' | 'card-rates' | 'guides' | 'videos' | 'submissions' | 'payments' | 'members' | 'branding' | 'payment-methods' | 'settings' | 'currency' | 'contact-messages' | 'activity' }
 
 interface AppState {

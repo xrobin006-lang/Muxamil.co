@@ -121,6 +121,10 @@ function deepLinkFor(type: string, entityId: string | null): string {
     case 'message':
     case 'admin_reply':
       return entityId ? `/?chat=${entityId}` : '/?chat=1'
+    case 'new_tutorial':
+      // Learning Hub: deep-link into the tutorial watch view (the app-shell
+      // handles the ?tutorial= param on load).
+      return entityId ? `/?tutorial=${entityId}` : '/?view=website-features'
     default:
       return entityId ? `/?post=${entityId}` : '/'
   }

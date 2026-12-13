@@ -355,6 +355,40 @@ export interface AdminStats {
   paymentsPending: number;
   /** Rejected or needs-correction submissions awaiting resolution. */
   rejectedOrCorrection: number;
+  // ---- admin-optimization additions (all optional on the wire so existing
+  // consumers that predate them keep typechecking) ----
+  /** Submissions currently in the Under Review stage. */
+  underReview?: number;
+  /** Final-state rejected submissions. */
+  rejected?: number;
+  /** Fully paid submissions. */
+  paid?: number;
+  /** Lifetime Gmail-kind submissions. */
+  gmail?: number;
+  /** Lifetime card-kind submissions. */
+  card?: number;
+  /** Approved-awaiting-payout rows for the payment queue (capped at 50). */
+  paymentQueue?: PaymentQueueRow[];
+}
+
+/** One APPROVED/PAYMENT_PROCESSING submission awaiting payout — the row
+ *  behind the dashboard payment-queue widget (spec §7). */
+export interface PaymentQueueRow {
+  referenceId: string;
+  status: string;
+  currency: string;
+  /** Reviewed eligible amount (falls back to the snapshot amount on legacy rows). */
+  eligibleAmount: number;
+  deadlineAt: string | null;
+  paymentDetailsAt: string | null;
+  paymentMethod: string;
+  createdAt: string;
+  submissionKind: string;
+  cardName: string;
+  program: { name: string } | null;
+  user: { id: string; name: string; email: string };
+  /** When the submission entered APPROVED (from status history; may be null on legacy rows). */
+  approvedAt: string | null;
 }
 
 export interface AuditLogDTO {

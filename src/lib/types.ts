@@ -671,6 +671,9 @@ export type AdminStats = {
   activeCommunities: number
   totalCommunities: number
   totalNotifications: number
+  /** Admin-optimization additions (optional — older consumers predate them). */
+  newUsers?: number
+  openReports?: number
 }
 
 /** Public branding + gates served to signed-in members (feed welcome strip). */
@@ -936,12 +939,37 @@ export type WfVideoDTO = {
   prevSlug?: string | null
   nextSlug?: string | null
   related?: WfVideoDTO[]
+  // ---- v1.3 Learning Hub upgrade (additive; old records lack them) ----
+  /** Active source: youtube or hosted (bunny | cloudflare). */
+  source?: import('@/lib/video-hosting').TutorialSource | null
+  sourceLabel?: string | null
+  artworkIcon?: string | null
+  artworkUrl?: string | null
+  featureName?: string | null
+  tags?: string[]
+  relatedSlugs?: string[]
+  /** Scheduled publication time (set while status=draft). */
+  publishAt?: string | null
+  subtitles?: Array<{ label: string; lang: string; url: string; isDefault: boolean }>
 }
 
 export type WfLibraryDTO = {
   categories: WfCategoryDTO[]
   videos: WfVideoDTO[]
   featuredSlug: string | null
+  /** v1.3: signed-in caller's progress rows (cross-device resume). */
+  progress?: Array<{
+    videoSlug: string
+    positionSeconds: number
+    durationSeconds: number
+    completionPct: number
+    completed: boolean
+    updatedAt: string
+  }>
+  /** v1.3: signed-in caller's bookmarked slugs. */
+  bookmarkedSlugs?: string[]
+  /** v1.3: hosted-video provider state for the admin badge (null = off). */
+  hosting?: { configured: boolean; provider: 'bunny' | 'cloudflare' } | null
 }
 
 // ---------------------------------------------------------------------------

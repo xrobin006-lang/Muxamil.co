@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { apiGet, apiJson } from '@/lib/api-client'
 import { useAppStore, defaultViewFor } from '@/stores/app-store'
 import { useRealtime } from '@/hooks/use-realtime'
+import { useServiceWorker } from '@/hooks/use-service-worker'
 import type { PostDTO, SessionUser } from '@/lib/types'
 import AuthView from './auth-view'
 import LandingView from './landing-view'
@@ -67,6 +68,12 @@ export default function CommHubApp() {
 
   useRealtime(user)
 
+  // PWA service worker (sw.js — Web Push + safe offline). Registered here so
+  // every entry path (landing → auth → app, and direct deep links) gets one
+  // registration. Previously the hook existed but was never mounted anywhere,
+  // which made the PWA non-installable — this closes that gap (spec §26/§32).
+  useServiceWorker()
+
   // Bootstrap session on mount.
   useEffect(() => {
     let cancelled = false
@@ -108,21 +115,37 @@ export default function CommHubApp() {
   // URLs. Once the user is signed in (possibly after the landing → sign-in
   // flow), fetch the post once and open it in a dialog. Unpublished/deleted
   // posts 404 silently and the visitor simply lands on their default view.
+  //
+  // Learning Hub deep links (v1.3, spec §21): /?tutorial=<slug> opens the
+  // tutorial watch view; /?view=website-features opens the library. These are
+  // produced by "New tutorial published" notifications through the existing
+  // deepLinkFor() mapping — no second notification system.
   useEffect(() => {
     if (!user || user.isBlocked || sharedHandled.current) return
     sharedHandled.current = true
-    const id = new URLSearchParams(window.location.search).get('post')?.trim() ?? ''
-    if (!POST_ID_RE.test(id)) return
+    const params = new URLSearchParams(window.location.search)
+    const id = params.get('post')?.trim() ?? ''
     // Clean the URL immediately so refreshes don't reopen the dialog.
     window.history.replaceState(null, '', window.location.pathname)
-    apiGet<{ post: PostDTO }>(`/api/posts/${id}`)
-      .then((data) => {
-        if (data.post) setSharedPost(data.post)
-      })
-      .catch(() => {
-        /* not found / restricted — nothing to open */
-      })
-  }, [user])
+    if (POST_ID_RE.test(id)) {
+      apiGet<{ post: PostDTO }>(`/api/posts/${id}`)
+        .then((data) => {
+          if (data.post) setSharedPost(data.post)
+        })
+        .catch(() => {
+          /* not found / restricted — nothing to open */
+        })
+      return
+    }
+    const tutorialSlug = params.get('tutorial')?.trim() ?? ''
+    if (/^[a-z0-9-]{2,80}$/.test(tutorialSlug)) {
+      navigate({ name: 'website-features-video', slug: tutorialSlug })
+      return
+    }
+    if (params.get('view') === 'website-features') {
+      navigate({ name: 'website-features' })
+    }
+  }, [user, navigate])
 
   // Any in-app navigation closes the shared-post dialog (the user moved on).
   useEffect(() => {

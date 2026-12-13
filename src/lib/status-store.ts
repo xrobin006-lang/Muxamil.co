@@ -57,12 +57,25 @@ export type StatusItem = {
   removedAt?: string | null
 }
 
+export type StatusPublishMode = 'disabled' | 'individual' | 'all-members'
+
 export type StatusSettings = {
+  /** Legacy boolean — kept so every existing reader (admin UI switch,
+   *  statuses GET payload) works unchanged. */
   publishingEnabled: boolean
+  /** How members earn publishing (spec §9A):
+   *    'disabled'    → admins only.
+   *    'individual'  → legacy rule: explicitly granted members only.
+   *    'all-members' → every eligible member (blocked members excluded).
+   *  Rows without it (or invalid values) fall back to
+   *  `publishingEnabled ? 'individual' : 'disabled'` — existing deployments
+   *  keep their exact previous behaviour. */
+  publishingMode?: StatusPublishMode
 }
 
 export const DEFAULT_STATUS_SETTINGS: StatusSettings = {
   publishingEnabled: true,
+  publishingMode: 'individual',
 }
 
 export type StatusPermission = { granted: boolean; by: string; at: string }
@@ -79,23 +92,61 @@ export const DEFAULT_EXPIRY_MS = 24 * 60 * 60 * 1000
 // Settings + permissions
 // ---------------------------------------------------------------------------
 
+/** Normalise any stored row (or null) into a fully-populated settings object. */
+export function normalizeStatusSettings(row: Partial<StatusSettings> | null | undefined): StatusSettings {
+  const enabled = row?.publishingEnabled ?? DEFAULT_STATUS_SETTINGS.publishingEnabled
+  const mode = row?.publishingMode
+  const validMode: StatusPublishMode =
+    mode === 'disabled' || mode === 'individual' || mode === 'all-members'
+      ? mode
+      : enabled
+        ? 'individual'
+        : 'disabled'
+  return { publishingEnabled: enabled, publishingMode: validMode }
+}
+
 export async function getStatusSettings(): Promise<StatusSettings> {
   const row = await kvRead<StatusSettings>(KV.statusSettings)
-  return { ...DEFAULT_STATUS_SETTINGS, ...(row ?? {}) }
+  return normalizeStatusSettings(row ?? null)
 }
 
 export async function setStatusSettings(next: StatusSettings): Promise<void> {
-  await kvWrite(KV.statusSettings, { ...DEFAULT_STATUS_SETTINGS, ...next })
+  await kvWrite(KV.statusSettings, normalizeStatusSettings({ ...DEFAULT_STATUS_SETTINGS, ...next }))
 }
 
-/** Can this user publish statuses right now? Admins bypass every check. */
+/** Can this user publish statuses right now? Admins bypass every check.
+ *  'disabled' → admins only. 'individual' → the exact legacy rule (explicit
+ *  KV grant). 'all-members' → every non-blocked member; blocked members lose
+ *  publishing like every other member action. Individual grants are NEVER
+ *  erased when switching modes — the KV rows persist untouched. */
 export async function canPublishStatus(userId: string, role: string): Promise<{ allowed: boolean; reason?: string }> {
   if (role === 'admin') return { allowed: true }
   const settings = await getStatusSettings()
-  if (!settings.publishingEnabled) return { allowed: false, reason: 'Status publishing is currently disabled.' }
+  if (settings.publishingMode === 'disabled') return { allowed: false, reason: 'Status publishing is currently disabled.' }
+  if (settings.publishingMode === 'all-members') {
+    const { blocked } = await isUserBlockedForStatus(userId)
+    if (blocked) return { allowed: false, reason: 'Your account is currently blocked.' }
+    return { allowed: true }
+  }
   const perm = await kvRead<StatusPermission>(KV.statusPerm(userId))
   if (!perm || !perm.granted) return { allowed: false, reason: 'You do not have permission to publish statuses.' }
   return { allowed: true }
+}
+
+/** Blocked-status lookup for the all-members mode (profiles table read).
+ *  On lookup failure the global mode fails CLOSED for that member — an admin
+ *  can always switch back to 'individual' if the table read is unavailable. */
+async function isUserBlockedForStatus(userId: string): Promise<{ blocked: boolean }> {
+  try {
+    const { data } = await supabase
+      .from('mux_profiles')
+      .select('status')
+      .eq('id', userId)
+      .maybeSingle()
+    return { blocked: (data as { status?: string } | null)?.status === 'blocked' }
+  } catch {
+    return { blocked: true }
+  }
 }
 
 export async function grantStatusPermission(userId: string, granted: boolean, byAdminId: string): Promise<void> {

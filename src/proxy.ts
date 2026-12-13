@@ -81,7 +81,8 @@ function buildCsp(nonce: string): string {
     `connect-src 'self' https://*.supabase.co wss:${isDev ? ' ws:' : ''}`,
     "font-src 'self' data: https://fonts.gstatic.com",
     // Social video embeds in posts (YouTube/Facebook/Instagram/Vimeo) — official provider embeds only.
-    "frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com https://www.facebook.com https://www.instagram.com",
+    // Learning Hub hosted players (v1.3): Bunny Stream + Cloudflare Stream iframes.
+    "frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com https://www.facebook.com https://www.instagram.com https://iframe.mediadelivery.net https://customer-*.cloudflarestream.com",
     "worker-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'self'",

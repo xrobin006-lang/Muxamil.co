@@ -1,13 +1,20 @@
 import { KV, kvRead, kvList, kvWrite, kvDelete } from './feature-store'
 import { freshId, nowIso } from '@/lib/supabase'
 import { parseYouTubeUrl } from '@/lib/youtube'
+import { normalizeSource, type TutorialSource } from '@/lib/video-hosting'
 
 /**
  * Website Features & Video Learning Hub domain store.
  *
- * Videos are hosted on YouTube ONLY (spec §5.5) — the platform never stores
- * tutorial video files; only metadata, thumbnail/creator-logo image URLs
- * (platform storage) and the canonical YouTube link are persisted.
+ * Hybrid video model (spec §8): every tutorial has ONE active source — a
+ * YouTube link (default) or a directly-hosted provider video (Bunny Stream /
+ * Cloudflare Stream via the admin upload flow). Legacy `youtubeUrl`/`videoId`
+ * fields are kept authoritative for YouTube so ALL existing records keep
+ * working unchanged; `source` is additive and normalized at read time.
+ *
+ * Artwork model (spec §5.5): `artworkIcon` (admin-selected icon key),
+ * `artworkUrl` (admin-uploaded custom image). Priority at render time:
+ * custom image > selected icon > automatic smart icon > default.
  *
  * Data model:
  *   mux:wf_cat:<slug>   → { id, name, slug, description, icon, displayOrder,
@@ -18,8 +25,12 @@ import { parseYouTubeUrl } from '@/lib/youtube'
  *                          chapters: [{title, timestamp}],
  *                          categorySlug, thumbnailUrl, creatorName,
  *                          creatorLogoUrl, durationText, isFeatured,
- *                          status: 'published'|'draft', displayOrder,
- *                          createdBy, createdAt, updatedAt }
+ *                          status, displayOrder, createdBy, createdAt,
+ *                          updatedAt,
+ *                          — v1.3 additive fields (all optional; older rows
+ *                            render exactly as before):
+ *                          source?, artworkIcon?, artworkUrl?, featureName?,
+ *                          tags?, relatedSlugs?, publishAt?, subtitles? }
  *   mux:wf_view:<videoSlug>:<viewerKey> → { count, firstAt, lastAt }
  *   mux:wf_settings     → { featuredSlug?: string }
  */
@@ -27,6 +38,15 @@ import { parseYouTubeUrl } from '@/lib/youtube'
 export type WfChapter = { title: string; timestamp: string }
 export type WfStep = { title: string; body: string }
 export type WfLink = { label: string; url: string }
+
+/** Hosted-video subtitle track (VTT URL after server-side conversion). */
+export type WfSubtitle = {
+  label: string
+  /** 'ur' | 'en' | free 2-char code — display order, default first. */
+  lang: string
+  url: string
+  isDefault?: boolean
+}
 
 export type WfSupporting = {
   steps?: WfStep[]
@@ -55,6 +75,16 @@ export type WfVideo = {
   createdBy: string
   createdAt: string
   updatedAt: string
+  // ---- v1.3 additive (optional so pre-upgrade rows stay valid) ----
+  source?: TutorialSource | null
+  artworkIcon?: string | null
+  artworkUrl?: string | null
+  featureName?: string | null
+  tags?: string[]
+  relatedSlugs?: string[]
+  /** Future publication time (scheduled). ISO string. */
+  publishAt?: string | null
+  subtitles?: WfSubtitle[]
 }
 
 export type WfCategory = {
@@ -189,6 +219,15 @@ export type WfVideoInput = {
   status?: 'published' | 'draft'
   displayOrder?: number
   customSlug?: string | null
+  // ---- v1.3 additive ----
+  source?: unknown
+  artworkIcon?: string | null
+  artworkUrl?: string | null
+  featureName?: string | null
+  tags?: string[]
+  relatedSlugs?: string[]
+  publishAt?: string | null
+  subtitles?: WfSubtitle[]
 }
 
 export type WfVideoResult = { ok: true; video: WfVideo } | { ok: false; error: string }
@@ -201,7 +240,15 @@ function sanitizeUrlOrNull(raw: string | null | undefined): string | null {
   return v.slice(0, 2000)
 }
 
-/** Validate + build a video record (pure). `existing` enables edit mode. */
+/**
+ * Validate + build a video record (pure). `existing` enables edit mode.
+ *
+ * v1.3: the YouTube URL stays the primary required input for YouTube-sourced
+ * tutorials. When `input.source` is a hosted-provider source, the YouTube URL
+ * requirement is waived (the legacy youtubeUrl/videoId fields are then kept
+ * from `existing`, or blanked for new records) — normalization at read time
+ * resolves the active source either way.
+ */
 export async function buildWfVideo(
   input: WfVideoInput,
   createdBy: string,
@@ -210,8 +257,17 @@ export async function buildWfVideo(
   const title = input.title.trim().slice(0, MAX_TITLE)
   if (title.length < 3) return { ok: false, error: 'Title must be at least 3 characters.' }
 
-  const parsed = parseYouTubeUrl(input.youtubeUrl ?? '')
-  if (!parsed) return { ok: false, error: 'Enter a valid YouTube link (watch, youtu.be, embed or shorts URL).' }
+  const src = normalizeSource(input.source)
+  const youtubeInput = input.youtubeUrl ?? ''
+  const parsed = parseYouTubeUrl(youtubeInput)
+  if (!src && !parsed) {
+    return { ok: false, error: 'Enter a valid YouTube link (watch, youtu.be, embed or shorts URL) or attach a hosted video source.' }
+  }
+  // Hosted source + pasted YouTube URL → the URL wins only if it is valid and
+  // NEW; an empty URL on a hosted tutorial keeps the hosted source active.
+  if (src && parsed) {
+    // both present: prefer YouTube (admin's latest intent), revalidated above
+  }
 
   const shortDescription = (input.shortDescription ?? '').trim().slice(0, MAX_SHORT)
   const fullDescription = (input.fullDescription ?? '').trim().slice(0, MAX_FULL)
@@ -247,14 +303,71 @@ export async function buildWfVideo(
     slug = `${slug}-${Math.random().toString(36).slice(2, 6)}`
   }
 
+  // ---- v1.3 additive fields (validated; absent input → keep existing/none) --
+  const artworkIcon = typeof input.artworkIcon === 'string' && /^[a-z0-9-]{2,30}$/.test(input.artworkIcon)
+    ? input.artworkIcon
+    : existing?.artworkIcon ?? null
+  const artworkUrl = sanitizeUrlOrNull(input.artworkUrl ?? undefined) ?? (input.artworkUrl === '' ? null : existing?.artworkUrl ?? null)
+  const featureName = (input.featureName ?? existing?.featureName ?? '').trim().slice(0, 80) || null
+  const tags = (input.tags ?? existing?.tags ?? [])
+    .map((t) => String(t ?? '').trim().toLowerCase().slice(0, 30))
+    .filter(Boolean)
+    .slice(0, 12)
+  const relatedSlugs = (input.relatedSlugs ?? existing?.relatedSlugs ?? [])
+    .map((s) => String(s ?? '').trim().slice(0, 80))
+    .filter((s) => SLUG_RE.test(s))
+    .filter((s) => s !== slug)
+    .slice(0, 8)
+
+  // publishAt: only meaningful for scheduled publishing. Accepts a future
+  // ISO timestamp; past dates are rejected so scheduling can't silently
+  // no-op (the flip happens server-side in the cron publisher).
+  let publishAt: string | null = existing?.publishAt ?? null
+  if (input.publishAt !== undefined) {
+    const raw = String(input.publishAt ?? '').trim()
+    if (!raw) {
+      publishAt = null
+    } else {
+      const ts = Date.parse(raw)
+      if (!Number.isNaN(ts) && ts > Date.now() - 60_000) {
+        publishAt = new Date(ts).toISOString()
+      } else if (!Number.isNaN(ts)) {
+        return { ok: false, error: 'Scheduled publication time must be in the future.' }
+      }
+    }
+  }
+
+  // Subtitles: array of {label, lang, url, isDefault}; VTT URLs only.
+  const subtitles = (input.subtitles ?? existing?.subtitles ?? [])
+    .map((s) => ({
+      label: String(s?.label ?? '').trim().slice(0, 40),
+      lang: String(s?.lang ?? '').trim().toLowerCase().slice(0, 8),
+      url: String(s?.url ?? '').trim(),
+      isDefault: !!s?.isDefault,
+    }))
+    .filter((s) => s.label && s.url && /^https?:\/\//i.test(s.url))
+    .slice(0, 6)
+  if (subtitles.length > 0 && !subtitles.some((s) => s.isDefault)) subtitles[0].isDefault = true
+
+  // Status: 'scheduled' is represented as status='draft' + publishAt (the
+  // cron publisher flips draft→published at the time). Statuses stay
+  // backward-compatible with every existing reader.
+  const status: WfVideo['status'] = input.status === 'draft' ? 'draft' : 'published'
+
+  // Legacy YouTube fields: authoritative when the active source is YouTube;
+  // for hosted-source records they carry the previous YouTube value (or blank
+  // for brand-new hosted uploads) — normalizeSourceAtRead resolves the truth.
+  const legacyYoutubeUrl = parsed ? parsed.watchUrl : (src?.kind === 'youtube' ? (src as { watchUrl: string }).watchUrl : (existing?.youtubeUrl ?? ''))
+  const legacyVideoId = parsed ? parsed.videoId : (src?.kind === 'youtube' ? (src as { videoId: string }).videoId : (existing?.videoId ?? ''))
+
   return {
     ok: true,
     video: {
       id: existing?.id ?? freshId(),
       title,
       slug,
-      youtubeUrl: parsed.watchUrl,
-      videoId: parsed.videoId,
+      youtubeUrl: legacyYoutubeUrl,
+      videoId: legacyVideoId,
       shortDescription,
       fullDescription,
       supporting,
@@ -265,11 +378,20 @@ export async function buildWfVideo(
       creatorLogoUrl,
       durationText,
       isFeatured: !!input.isFeatured,
-      status: input.status === 'draft' ? 'draft' : 'published',
+      status,
       displayOrder: typeof input.displayOrder === 'number' ? Math.min(999, Math.max(0, Math.round(input.displayOrder))) : 0,
       createdBy: existing?.createdBy ?? createdBy,
       createdAt: existing?.createdAt ?? now,
       updatedAt: now,
+      // v1.3 additive:
+      source: src ?? (parsed ? { kind: 'youtube', videoId: parsed.videoId, watchUrl: parsed.watchUrl } : (existing?.source ?? null)),
+      artworkIcon,
+      artworkUrl,
+      featureName,
+      tags,
+      relatedSlugs,
+      publishAt,
+      subtitles,
     },
   }
 }
@@ -310,9 +432,12 @@ async function distinctVideos(): Promise<Map<string, WfVideo>> {
   return seen
 }
 
-/** Published videos, display order (featured first, then displayOrder, then newest). */
+/** Published videos, display order (featured first, then displayOrder, then newest).
+ *  Scheduled rows (status=draft + future publishAt) are NEVER public here —
+ *  the server-side cron publisher flips them; until then they stay private. */
 export async function listWfVideosPublished(): Promise<WfVideo[]> {
-  const videos = [...(await distinctVideos()).values()].filter((v) => v.status === 'published')
+  const videos = [...(await distinctVideos()).values()]
+    .filter((v) => v.status === 'published')
   return videos.sort(
     (a, b) =>
       Number(b.isFeatured) - Number(a.isFeatured) ||
@@ -321,11 +446,46 @@ export async function listWfVideosPublished(): Promise<WfVideo[]> {
   )
 }
 
+/**
+ * The ACTIVE source of a video: explicit `source` when present (v1.3+),
+ * else derived from legacy youtubeUrl/videoId (every pre-upgrade record).
+ * Never null for a saved record unless both are unusable.
+ */
+export function activeSourceOf(v: WfVideo): TutorialSource | null {
+  const explicit = normalizeSource(v.source)
+  if (explicit) return explicit
+  const legacy = parseYouTubeUrl(v.youtubeUrl || '')
+  if (legacy) return { kind: 'youtube', videoId: legacy.videoId, watchUrl: legacy.watchUrl }
+  if (v.videoId && /^[A-Za-z0-9_-]{11}$/.test(v.videoId)) {
+    return { kind: 'youtube', videoId: v.videoId, watchUrl: `https://www.youtube.com/watch?v=${v.videoId}` }
+  }
+  return null
+}
+
 /** All videos (admin). */
 export async function listWfVideosAll(): Promise<WfVideo[]> {
   return [...(await distinctVideos()).values()].sort(
     (a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt),
   )
+}
+
+/** Due scheduled tutorials (draft + publishAt ≤ now) — consumed by the cron publisher. */
+export async function listDueScheduled(nowMs = Date.now()): Promise<WfVideo[]> {
+  const rows = [...(await distinctVideos()).values()].filter(
+    (v) =>
+      v.status === 'draft' &&
+      v.publishAt &&
+      Date.parse(v.publishAt) <= nowMs &&
+      Date.parse(v.publishAt) > nowMs - 7 * 24 * 60 * 60 * 1000, // sanity window
+  )
+  return rows
+}
+
+/** Flip a scheduled draft to published (publisher only — never the client). */
+export async function publishScheduled(video: WfVideo): Promise<WfVideo> {
+  const next: WfVideo = { ...video, status: 'published', publishAt: null, updatedAt: nowIso() }
+  await saveWfVideo(next)
+  return next
 }
 
 // ---------------------------------------------------------------------------
