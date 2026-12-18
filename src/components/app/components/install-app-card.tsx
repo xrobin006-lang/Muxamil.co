@@ -22,14 +22,6 @@ import { cn } from '@/lib/utils'
  * button and receive a short, platform-specific explanation only after click.
  * A website cannot silently add itself to a device's Home Screen.
  */
-
-const PLATFORM_ICON: Record<InstallPlatform, typeof Smartphone> = {
-  'ios-safari': Share,
-  'in-app-browser': ExternalLink,
-  'desktop-browser': Globe,
-  standard: Smartphone,
-}
-
 export function InstallAppCard({ compact = false }: { compact?: boolean }) {
   const [state, setState] = useState<InstallState>(() => getInstallState())
   const [busy, setBusy] = useState(false)
@@ -132,7 +124,7 @@ export function InstallAppCard({ compact = false }: { compact?: boolean }) {
       />
       <div className="relative flex flex-col gap-3 sm:flex-row sm:items-center">
         <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-          <PlatformIcon className="h-5 w-5" aria-hidden="true" />
+          <Smartphone className="h-5 w-5" aria-hidden="true" />
           <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground">
             <SquarePlus className="h-2.5 w-2.5" aria-hidden="true" />
           </span>
@@ -142,11 +134,6 @@ export function InstallAppCard({ compact = false }: { compact?: boolean }) {
           <p className="text-xs text-muted-foreground">
             Add quick, app-like access to your Home Screen.
           </p>
-          {state.status === 'dismissed' && (
-            <p className="mt-0.5 text-xs text-muted-foreground" role="status">
-              Installation cancelled. You can install Muxamil.co whenever you want.
-            </p>
-          )}
         </div>
         <Button
           type="button"
