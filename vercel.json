@@ -1,9 +1,9 @@
 {
-  "$schema": "https://openapi.vercel.sh/vercel.json",
-  "crons": [
-    {
-      "path": "/api/cron/publish-tutorials?trigger=vercel",
-      "schedule": "0 0 * * *"
-    }
-  ]
+    "$schema":  "https://openapi.vercel.sh/vercel.json",
+    "crons":  [
+                  {
+                      "path":  "/api/cron/publish-tutorials?trigger=vercel",
+                      "schedule":  "*/5 * * * *"
+                  }
+              ]
 }

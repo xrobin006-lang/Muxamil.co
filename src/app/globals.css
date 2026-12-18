@@ -883,3 +883,21 @@
     transition: none !important;
   }
 }
+
+
+/* Cross-device viewport normalization. 100vh is retained as a fallback for
+   older engines; dynamic viewport units avoid address-bar jumps on mobile. */
+html { min-height: 100%; }
+body { width: 100%; min-height: 100vh; min-height: 100dvh; }
+.wg-root { min-height: 100vh; min-height: 100dvh; }
+@supports (height: 100dvh) {
+  .min-h-screen { min-height: 100dvh; }
+  .h-screen { height: 100dvh; }
+}
+.overflow-x-auto {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+@media (max-width: 639px) {
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+}

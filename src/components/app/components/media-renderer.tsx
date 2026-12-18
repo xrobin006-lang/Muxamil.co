@@ -95,8 +95,9 @@ export function MediaRenderer({
               <div key={a.id} className="overflow-hidden rounded-xl border bg-black">
                 <video
                   controls
+                  playsInline
                   preload="metadata"
-                  className="aspect-video w-full"
+                  className="block aspect-video w-full max-w-full bg-black object-contain"
                   aria-label={`Video: ${a.fileName}`}
                 >
                   <source src={a.url || ''} type={a.mimeType || undefined} />

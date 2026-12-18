@@ -5,7 +5,6 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
   type KeyboardEvent,
@@ -214,23 +213,34 @@ export function DmThread({
   const [forwardId, setForwardId] = useState<string | null>(null)
 
   /** Message ids that mounted AFTER the initial page (animate these only). */
-  const liveIdsRef = useRef<Set<string>>(new Set())
+  const [liveMessageIds, setLiveMessageIds] = useState<Set<string>>(() => new Set())
+  const markLiveMessage = useCallback((id: string) => {
+    setLiveMessageIds((previous) => {
+      if (previous.has(id)) return previous
+      const next = new Set(previous)
+      next.add(id)
+      return next
+    })
+  }, [])
   const failedPayloads = useRef(new Map<string, FailedPayload>())
   const conversationIdRef = useRef(conversationId)
-  conversationIdRef.current = conversationId
   const atBottomRef = useRef(true)
   const scrollRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const restoreScrollRef = useRef<number | null>(null)
   const onReadRef = useRef(onRead)
-  onReadRef.current = onRead
   const typingSentAtRef = useRef(0)
   const typingStopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const otherId = otherUser?.id ?? otherUserProp?.id ?? null
   const otherIdRef = useRef(otherId)
-  otherIdRef.current = otherId
+
+  useLayoutEffect(() => {
+    conversationIdRef.current = conversationId
+    onReadRef.current = onRead
+    otherIdRef.current = otherId
+  }, [conversationId, onRead, otherId])
   const online = flags.onlineStatus && otherUser ? onlineIds.has(otherUser.id) : false
 
   const peerBlocked = otherUser?.status === 'blocked'
@@ -303,7 +313,7 @@ export function DmThread({
   useEffect(() => {
     let cancelled = false
     setMessages([])
-    liveIdsRef.current = new Set()
+    setLiveMessageIds(new Set())
     setHasMore(false)
     setDraft(loadDraft(conversationId))
     setStaged(null)
@@ -409,7 +419,7 @@ export function DmThread({
       // Drop optimistic/failed placeholders — the confirmed message replaces them.
       return [...prev.filter((m) => !m.id.startsWith(TEMP_PREFIX) && !m.id.startsWith(FAILED_PREFIX)), msg]
     })
-    liveIdsRef.current.add(msg.id)
+    markLiveMessage(msg.id)
     failedPayloads.current.delete(`pending-${msg.conversationId}`)
 
     if (msg.senderId !== user.id) {
@@ -572,7 +582,7 @@ export function DmThread({
         forwardedFrom: null,
       }
       setMessages((prev) => [...prev, optimistic])
-      liveIdsRef.current.add(tempId)
+      markLiveMessage(tempId)
       scheduleScrollToEnd()
       setSending(true)
 
@@ -598,7 +608,7 @@ export function DmThread({
             replyToId: payload.replyToId,
           },
         )
-        liveIdsRef.current.add(res.message.id)
+        markLiveMessage(res.message.id)
         setMessages((prev) => {
           if (prev.some((m) => m.id === res.message.id)) {
             // The realtime echo already landed — just drop the placeholder.
@@ -946,13 +956,13 @@ export function DmThread({
   }
 
   const isEmpty = !loading && !loadFailed && messages.length === 0
-  const lastSeenLabel = useMemo(() => {
+  const lastSeenLabel = (() => {
     if (!flags.lastSeen || !otherUser?.lastActiveAt) return null
     const ts = Date.parse(otherUser.lastActiveAt)
     if (Number.isNaN(ts)) return null
     if (Date.now() - ts > 1000 * 60 * 60 * 24 * 14) return null // too old to be useful
     return `last seen ${timeAgo(otherUser.lastActiveAt)}`
-  }, [otherUser?.lastActiveAt, flags.lastSeen])
+  })()
 
   /** Grouping: consecutive same-sender messages within the window (and not
    *  separated by a day divider / unread divider) collapse into one run. */
@@ -1270,7 +1280,7 @@ export function DmThread({
                             isOwn={message.senderId === user.id}
                             readByPeer={readByPeer(message.createdAt)}
                             grouped={grouped}
-                            animateIn={liveIdsRef.current.has(message.id)}
+                            animateIn={liveMessageIds.has(message.id)}
                             canReact={flags.reactions}
                             canEdit={flags.messageEditing}
                             canDelete={flags.messageDeletion}

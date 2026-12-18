@@ -40,10 +40,10 @@ export function WebsiteFeaturesCard() {
         style={{ WebkitMask: 'linear-gradient(#fff 0 0) content-box exclude, linear-gradient(#fff 0 0)', maskComposite: 'exclude' as never }}
       />
 
-      <div className="relative flex flex-wrap items-center gap-4 p-5 sm:p-6">
+      <div className="relative grid grid-cols-[3rem_minmax(0,1fr)] items-center gap-x-3 gap-y-3 p-4 sm:grid-cols-[3.5rem_minmax(0,1fr)_auto] sm:gap-4 sm:p-6">
         {/* Play badge — gentle pulse + soft glow */}
         <span
-          className="mux-play-pulse relative flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-500 to-fuchsia-600 text-white shadow-lg"
+          className="mux-play-pulse relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-500 to-fuchsia-600 text-white shadow-lg sm:h-14 sm:w-14"
           aria-hidden="true"
         >
           <Play className="ml-0.5 h-6 w-6" fill="currentColor" />
@@ -51,14 +51,14 @@ export function WebsiteFeaturesCard() {
         </span>
 
         {/* Copy — exact spec wording, staggered entrance */}
-        <div className="mux-rise-in min-w-0 flex-1">
-          <p className="mux-rise-in text-[11px] font-bold uppercase tracking-[0.14em] text-violet-300/90">
+        <div className="mux-rise-in min-w-0">
+          <p className="mux-rise-in text-[10px] font-bold uppercase leading-tight tracking-[0.11em] text-violet-300/90 sm:text-[11px] sm:tracking-[0.14em]">
             Muxamil Learning Hub
           </p>
-          <h3 className="mux-rise-in-2 mt-1 text-base font-bold tracking-tight text-slate-50 sm:text-lg">
+          <h3 className="mux-rise-in-2 mt-1 break-words text-base font-bold tracking-tight text-slate-50 sm:text-lg">
             Explore Muxamil.co
           </h3>
-          <p className="mux-rise-in-3 mt-1 text-sm leading-relaxed text-slate-300/90">
+          <p className="mux-rise-in-3 mt-1 text-[13px] leading-5 text-slate-300/90 sm:text-sm sm:leading-relaxed">
             Discover powerful features, unlock hidden tools and learn everything through easy video tutorials.
           </p>
         </div>
@@ -66,7 +66,7 @@ export function WebsiteFeaturesCard() {
         {/* CTA */}
         <Button
           onClick={() => navigate({ name: 'website-features' })}
-          className="mux-rise-in-3 shrink-0 border-0 bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white shadow-lg shadow-violet-900/40 transition-all duration-200 hover:from-violet-500 hover:to-fuchsia-500 hover:shadow-violet-800/50 hover:elevation-sm active:scale-[0.98]"
+          className="mux-rise-in-3 col-span-2 h-10 w-full justify-center whitespace-nowrap border-0 bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white shadow-lg shadow-violet-900/40 transition-all duration-200 hover:from-violet-500 hover:to-fuchsia-500 hover:shadow-violet-800/50 hover:elevation-sm active:scale-[0.98] sm:col-span-1 sm:w-auto sm:justify-self-end"
         >
           <GraduationCap className="mr-1.5 h-4 w-4" aria-hidden="true" />
           Watch Tutorials

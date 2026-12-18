@@ -3,11 +3,11 @@
 Template: [`.env.example`](../.env.example) (placeholders + generation
 commands). Real values live **only** in untracked `.env` files.
 
-## Root `.env` — 12 keys
+## Root `.env` — application and feature variables
 
 | Key | Required | Used in | Notes |
 |---|---|---|---|
-| `SESSION_SECRET` | ✅ | `src/lib/auth.ts`, `src/lib/admin-auth.ts`, sidecar | JWT cookie signing. `openssl rand -hex 32`. Rotate → all sessions die (see INCIDENT_RESPONSE.md). |
+| `SESSION_SECRET` | ✅ | `src/lib/auth.ts`, `src/lib/admin-auth.ts`, sidecar | JWT cookie signing; application rejects values shorter than 32 bytes. Generate with `openssl rand -hex 32`. Rotate → all sessions die (see INCIDENT_RESPONSE.md). |
 | `INTERNAL_API_KEY` | ✅ | `src/lib/realtime.ts`, sidecar control API | Next.js ↔ sidecar shared secret. `openssl rand -hex 32`. |
 | `REALTIME_SERVICE_URL` | ✅ | `src/lib/realtime.ts` | Control API base, default `http://localhost:3004`. |
 | `NEXT_PUBLIC_SUPABASE_URL` | ✅ | `src/lib/supabase.ts` (requireEnv), sidecar (as `SUPABASE_URL`) | Supabase project URL. **Inlined at build time.** |
@@ -16,6 +16,8 @@ commands). Real values live **only** in untracked `.env` files.
 | `ADMIN_BOOTSTRAP_EMAIL` | first-run bridge | `src/lib/provision.ts`, `src/lib/admin-auth.ts` | admin identity for privileged-field updates (verify/block). |
 | `ADMIN_BOOTSTRAP_PASSWORD` | first-run bridge | same | keep in sync with the Supabase Auth password. |
 | `NEXT_PUBLIC_SITE_URL` | ✅ (prod SEO) | `src/app/layout.tsx` metadataBase, OG/Twitter URLs | e.g. `https://muxamil.co`. **Inlined at build time.** |
+| `WORK_GUIDELINE_DATABASE_URL` | required when Work Guideline is enabled | `prisma/work-guideline.prisma` | PostgreSQL Transaction Pooler URL for the same Muxamil Supabase project. |
+| `WORK_GUIDELINE_DIRECT_URL` | required for Work Guideline Prisma tooling | `prisma/work-guideline.prisma` | Direct or Session Pooler URL for that same project. |
 | `DATABASE_URL` | dev tooling | `prisma/schema.prisma` | `file:./db/custom.db` — legacy local SQLite only; **production data is Supabase**. |
 | `AI_API_KEY` | optional | `src/lib/ai.ts` | Google Gemini key; empty → AI features degrade (z-ai fallback covers restricted regions). |
 | `AI_MODEL` | optional | `src/lib/ai.ts:17` | default `gemini-3.6-flash`. |
@@ -55,7 +57,18 @@ openssl rand -hex 32                 # SESSION_SECRET / INTERNAL_API_KEY
 # Gemini key:    https://aistudio.google.com/apikey
 ```
 
+## Local standalone startup
+
+`npm run start` uses `scripts/start-standalone.mjs`, which loads Next.js-compatible
+root environment files (including `.env.local`) before importing the standalone
+server. Variables already injected by the hosting platform take precedence over
+file values. This avoids the common Windows/local-production issue where
+`.env.local` exists but a bare `node .next/standalone/server.js` process does not
+see it. For self-hosted production, keep `.env` as the documented source of truth
+and use the deployment script/systemd environment described in `DEPLOYMENT.md`.
+
 ## Precedence (Next.js)
 
-`.env.local` > `.env` — keep **one** source of truth (the setup script only
-manages `.env`; a stray `.env.local` can silently override it).
+Next.js environment-file precedence applies: `.env.local` takes precedence over
+`.env` (except in test mode). Keep **one** source of truth; a stray `.env.local`
+can silently override `.env`.

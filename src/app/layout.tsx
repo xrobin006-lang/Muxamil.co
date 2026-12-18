@@ -157,6 +157,20 @@ export default async function RootLayout({
               "try{if(localStorage.getItem('commhub-theme')==='dark')document.documentElement.classList.add('dark')}catch(e){}",
           }}
         />
+        {/*
+          Capture Chromium's one-shot beforeinstallprompt before React hydrates.
+          The install controller adopts this event later, so the homepage card
+          cannot miss it merely because its client component mounted too late.
+        */}
+        <Script
+          id="muxamil-pwa-install-bridge"
+          strategy="beforeInteractive"
+          nonce={nonce}
+          dangerouslySetInnerHTML={{
+            __html:
+              "(()=>{const w=window;w.__muxamilDeferredInstallPrompt=w.__muxamilDeferredInstallPrompt||null;window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();w.__muxamilDeferredInstallPrompt=e;window.dispatchEvent(new Event('muxamil:beforeinstallprompt'));},{once:true});window.addEventListener('appinstalled',function(){w.__muxamilDeferredInstallPrompt=null;window.dispatchEvent(new Event('muxamil:appinstalled'));});})();",
+          }}
+        />
         {brandCss && (
           <style
             nonce={nonce}

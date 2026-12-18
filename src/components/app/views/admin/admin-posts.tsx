@@ -1007,10 +1007,10 @@ export default function AdminPosts() {
                   <div className="flex items-center gap-3 rounded-lg border bg-muted/40 p-2.5">
                     <div className="relative h-14 w-24 shrink-0 overflow-hidden rounded-md bg-black">
                       {videoLinkThumb.trim() && isValidHttpUrl(videoLinkThumb.trim()) ? (
-                        // eslint-disable-next-line @next/next/no-img-element
+                        
                         <img src={videoLinkThumb.trim()} alt="" className="h-full w-full object-cover" />
                       ) : parsed.provider === 'youtube' ? (
-                        // eslint-disable-next-line @next/next/no-img-element
+                        
                         <img
                           src={`https://i.ytimg.com/vi/${parsed.videoId}/hqdefault.jpg`}
                           alt=""

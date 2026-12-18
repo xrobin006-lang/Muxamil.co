@@ -99,7 +99,11 @@ export async function DELETE(req: NextRequest) {
     if ((provider !== 'bunny' && provider !== 'cloudflare') || !ref || !/^[A-Za-z0-9_-]{6,64}$/.test(ref)) {
       return fail('Invalid provider or ref.')
     }
-    await deleteHostedVideo(provider, ref)
-    return ok({ success: true })
+    try {
+      await deleteHostedVideo(provider, ref)
+      return ok({ success: true })
+    } catch (err) {
+      return fail(err instanceof Error ? err.message : 'The video provider did not confirm deletion.', 502)
+    }
   })
 }

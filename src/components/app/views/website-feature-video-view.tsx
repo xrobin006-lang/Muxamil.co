@@ -199,7 +199,6 @@ export default function WebsiteFeatureVideoView({ slug }: { slug: string }) {
       })
       setFeedbackSent(true)
     } catch {
-      /* the form stays available */ 
     } finally {
       setFeedbackSending(false)
     }

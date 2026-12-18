@@ -8,7 +8,11 @@
   "background_color": "#020817",
   "theme_color": "#7c3aed",
   "orientation": "portrait-primary",
-  "categories": ["social", "communication", "news"],
+  "categories": [
+    "social",
+    "communication",
+    "news"
+  ],
   "icons": [
     {
       "src": "/icon-192.png",
@@ -40,13 +44,24 @@
       "name": "Home feed",
       "short_name": "Home",
       "url": "/",
-      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
     },
     {
       "name": "Work Hub",
       "short_name": "Work Hub",
       "url": "/work-guideline",
-      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
     }
-  ]
+  ],
+  "id": "/"
 }

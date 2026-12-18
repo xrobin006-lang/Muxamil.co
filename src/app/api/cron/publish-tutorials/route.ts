@@ -30,7 +30,7 @@ async function notifyNewTutorial(title: string, slug: string): Promise<number> {
   const { data, error } = await supabase
     .from('mux_profiles')
     .select('id')
-    .eq('is_active', true)
+    .eq('status', 'active')
     .limit(2000)
   if (error || !data) return 0
   let sent = 0

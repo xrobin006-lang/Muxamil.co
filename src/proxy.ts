@@ -43,6 +43,8 @@ const CSRF_HEADER = 'x-csrf-token'
 /** Non-multipart /api bodies are JSON; 2 MiB is an order of magnitude above
  * the largest legitimate payload (posts ≤ 8 KB text + attachment URLs). */
 const JSON_BODY_LIMIT = 2 * 1024 * 1024
+/** Largest supported file is 100 MiB; allow 2 MiB multipart framing overhead. */
+const MULTIPART_UPLOAD_LIMIT = 102 * 1024 * 1024
 
 const isDev = process.env.NODE_ENV === 'development'
 
@@ -74,7 +76,7 @@ function buildCsp(nonce: string): string {
     // Nonce + strict-dynamic for CSP3 browsers; 'unsafe-inline' is the
     // legacy fallback those browsers correctly IGNORE. 'unsafe-eval' is
     // DEV-ONLY (React dev tools) — production never allows eval.
-    `script-src 'nonce-${nonce}' 'strict-dynamic' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''}`,
+    `script-src 'nonce-${nonce}' 'strict-dynamic' 'unsafe-inline' https://www.youtube.com https://s.ytimg.com${isDev ? " 'unsafe-eval'" : ''}`,
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "img-src 'self' data: blob: https://*.supabase.co https://www.google.com https://i.ytimg.com https://scontent.cdninstagram.com https://*.fbcdn.net",
     "media-src 'self' blob: https://*.supabase.co",
@@ -82,7 +84,7 @@ function buildCsp(nonce: string): string {
     "font-src 'self' data: https://fonts.gstatic.com",
     // Social video embeds in posts (YouTube/Facebook/Instagram/Vimeo) — official provider embeds only.
     // Learning Hub hosted players (v1.3): Bunny Stream + Cloudflare Stream iframes.
-    "frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com https://www.facebook.com https://www.instagram.com https://iframe.mediadelivery.net https://customer-*.cloudflarestream.com",
+    "frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com https://www.facebook.com https://www.instagram.com https://iframe.mediadelivery.net https://*.cloudflarestream.com",
     "worker-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'self'",
@@ -100,16 +102,31 @@ export default function proxy(req: NextRequest) {
   if (isApi && BLOCKED_METHODS.has(req.method)) {
     return NextResponse.json({ error: 'Method not allowed.' }, { status: 405 })
   }
-  if (isApi && pathname !== '/api/upload') {
-    // Multipart bodies (image/banner uploads) enforce their own per-category
-    // size limits inside the routes — only JSON-style bodies are capped here.
+  if (isApi) {
     const ct = (req.headers.get('content-type') || '').toLowerCase()
-    if (!ct.includes('multipart/form-data')) {
-      const len = Number(req.headers.get('content-length') || '0')
-      if (Number.isFinite(len) && len > JSON_BODY_LIMIT) {
+    const rawLength = req.headers.get('content-length')
+
+    // Reject malformed/oversized declared lengths before a route calls
+    // formData() or json(), which buffers/parses the request body. BigInt avoids
+    // numeric overflow on attacker-supplied very large decimal headers.
+    if (rawLength !== null) {
+      if (!/^\d+$/.test(rawLength)) {
+        return NextResponse.json({ error: 'Invalid Content-Length header.' }, { status: 400 })
+      }
+      if (rawLength.length > 20) {
+        return NextResponse.json({ error: 'Request body too large.' }, { status: 413 })
+      }
+      const len = BigInt(rawLength)
+      if (pathname === '/api/upload' && len > BigInt(MULTIPART_UPLOAD_LIMIT)) {
+        return NextResponse.json({ error: 'Upload request is too large.' }, { status: 413 })
+      }
+      if (pathname !== '/api/upload' && !ct.includes('multipart/form-data') && len > BigInt(JSON_BODY_LIMIT)) {
         return NextResponse.json({ error: 'Request body too large.' }, { status: 413 })
       }
     }
+    // Content-Length is optional for chunked requests. The upload route still
+    // enforces per-category file sizes; the hosting ingress must also impose
+    // a body limit because this proxy cannot know a chunked body size here.
   }
 
   if (isApi && MUTATING.has(req.method)) {

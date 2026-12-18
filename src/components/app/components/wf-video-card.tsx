@@ -1,5 +1,6 @@
 'use client'
 
+import { useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Play, Star, Clock3 } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -21,6 +22,10 @@ export function WfVideoCard({
   onOpen: (slug: string) => void
   featured?: boolean
 }) {
+  const thumbnailUrl = video.thumbnailUrl ?? (video.videoId ? `https://i.ytimg.com/vi/${video.videoId}/hqdefault.jpg` : null)
+  const [failedThumbnailUrl, setFailedThumbnailUrl] = useState<string | null>(null)
+  const showThumbnail = !!thumbnailUrl && failedThumbnailUrl !== thumbnailUrl
+
   return (
     <button
       type="button"
@@ -33,13 +38,19 @@ export function WfVideoCard({
     >
       {/* Thumbnail */}
       <div className={cn('relative aspect-video w-full shrink-0 overflow-hidden bg-muted', featured && 'sm:w-64 lg:w-80')}>
-        { }
-        <img
-          src={video.thumbnailUrl ?? `https://i.ytimg.com/vi/${video.videoId}/hqdefault.jpg`}
-          alt=""
-          className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
-          loading="lazy"
-        />
+        {showThumbnail ? (
+          <img
+            src={thumbnailUrl!}
+            alt=""
+            className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
+            loading="lazy"
+            onError={() => setFailedThumbnailUrl(thumbnailUrl)}
+          />
+        ) : (
+          <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-violet-950 via-slate-950 to-fuchsia-950" aria-hidden="true">
+            <Play className="h-9 w-9 text-white/80" fill="currentColor" />
+          </div>
+        )}
         <span className="absolute inset-0 flex items-center justify-center opacity-0 transition group-hover:opacity-100">
           <span className="flex h-12 w-12 items-center justify-center rounded-full bg-red-600/95 text-white shadow-lg">
             <Play className="ml-0.5 h-5 w-5" fill="currentColor" aria-hidden="true" />

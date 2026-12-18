@@ -47,6 +47,11 @@ if (!INTERNAL_KEY || !SESSION_SECRET || !SUPABASE_URL || !SUPABASE_SECRET_KEY) {
   console.error(
     '[realtime] Missing required env (INTERNAL_API_KEY / SESSION_SECRET / SUPABASE_URL / SUPABASE_SECRET_KEY). Create mini-services/realtime-service/.env — see .env.example in the repo root.'
   )
+  process.exit(1)
+}
+if (Buffer.byteLength(INTERNAL_KEY, 'utf8') < 32 || Buffer.byteLength(SESSION_SECRET, 'utf8') < 32) {
+  console.error('[realtime] INTERNAL_API_KEY and SESSION_SECRET must each contain at least 32 bytes. Generate them with a cryptographically secure random generator.')
+  process.exit(1)
 }
 
 // Supabase REST (PostgREST) — credentials resolved above from this service's .env.
@@ -59,10 +64,22 @@ interface ProfileRow {
 }
 
 // --- Profile lookup: Supabase REST + 60s in-memory cache ---------------------
-// Avoids hammering the API on every reconnect. On fetch error we serve a
-// stale cached entry regardless of age; with no cache we DENY (fail-closed).
+// Avoids hammering the API on every reconnect. Handshakes may use a stale
+// cached profile during a Supabase outage; periodic socket revalidation uses
+// a strict refresh and disconnects when current authorization cannot be read.
 const PROFILE_CACHE_TTL = 60_000
 const profileCache = new Map<string, { profile: ProfileRow; fetchedAt: number }>()
+const profileRefreshInFlight = new Map<string, Promise<ProfileRow | null>>()
+
+async function refreshProfile(uid: string): Promise<ProfileRow | null> {
+  const pending = profileRefreshInFlight.get(uid)
+  if (pending) return pending
+  const refresh = getProfile(uid, { forceRefresh: true, failClosed: true }).finally(() => {
+    if (profileRefreshInFlight.get(uid) === refresh) profileRefreshInFlight.delete(uid)
+  })
+  profileRefreshInFlight.set(uid, refresh)
+  return refresh
+}
 
 // Bounded cache: entries untouched for 24h are dropped (they only existed as
 // a stale-fallback safety net — a user returning after 24h re-fetches anyway).
@@ -83,10 +100,13 @@ function sweepProfileCache(now: number) {
   }
 }
 
-async function getProfile(uid: string): Promise<ProfileRow | null> {
+async function getProfile(
+  uid: string,
+  options: { forceRefresh?: boolean; failClosed?: boolean } = {}
+): Promise<ProfileRow | null> {
   sweepProfileCache(Date.now())
   const cached = profileCache.get(uid)
-  if (cached && Date.now() - cached.fetchedAt < PROFILE_CACHE_TTL) {
+  if (!options.forceRefresh && cached && Date.now() - cached.fetchedAt < PROFILE_CACHE_TTL) {
     return cached.profile
   }
   try {
@@ -103,16 +123,20 @@ async function getProfile(uid: string): Promise<ProfileRow | null> {
     if (!res.ok) throw new Error(`supabase rest ${res.status}`)
     const rows = (await res.json()) as ProfileRow[]
     const profile = rows[0]
-    if (!profile) return null // unknown user — DENY (misses are not cached)
+    if (!profile) {
+      profileCache.delete(uid)
+      return null // unknown user — DENY (misses are not cached)
+    }
     profileCache.set(uid, { profile, fetchedAt: Date.now() })
     return profile
   } catch (err) {
     const reason = err instanceof Error ? err.message : String(err)
-    if (cached) {
+    if (cached && !options.failClosed) {
       console.warn(`[realtime] supabase lookup failed (uid=${uid.slice(0, 8)}…), serving stale cache: ${reason}`)
       return cached.profile
     }
-    console.warn(`[realtime] supabase lookup failed (uid=${uid.slice(0, 8)}…), no cache — denying: ${reason}`)
+    if (options.failClosed) profileCache.delete(uid)
+    console.warn(`[realtime] supabase lookup failed (uid=${uid.slice(0, 8)}…), ${options.failClosed ? 'strict recheck' : 'no cache'} — denying: ${reason}`)
     return null
   }
 }
@@ -243,6 +267,7 @@ io.use(async (socket, next) => {
     // Stale sessions (pre-password-change tokens) must not connect either.
     if (tokenPredatesPasswordChange(claims.iat, profile)) return next(new Error('unauthorized'))
     socket.data.uid = claims.uid
+    socket.data.iat = claims.iat
     socket.data.isAdmin = profile.role === 'admin'
     next()
   } catch {
@@ -328,7 +353,7 @@ async function dmTypingEnabled(): Promise<boolean> {
 
 io.on('connection', (socket: Socket) => {
   const uid = socket.data.uid as string
-  const isAdmin = !!socket.data.isAdmin
+  let isAdmin = !!socket.data.isAdmin
   console.log(`[realtime] connected uid=${uid.slice(0, 8)}… admin=${isAdmin}`)
   socket.join(`user:${uid}`)
   // Room membership decided ONLY from the profile lookup — never from the client.
@@ -342,6 +367,42 @@ io.on('connection', (socket: Socket) => {
     io.emit('presence:update', { userId: uid, online: true, isAdmin })
     touchLastActive(uid)
   }
+
+  // A socket may stay connected for hours after its account is blocked or its
+  // admin role is revoked. Re-fetch the authoritative profile periodically;
+  // unlike the handshake cache fallback, this check fails closed when the
+  // profile service cannot be reached, then disconnects the stale session.
+  const authRecheckTimer = setInterval(async () => {
+    if (!socket.connected) return
+    const currentProfile = await refreshProfile(uid)
+    if (
+      !currentProfile ||
+      currentProfile.status === 'blocked' ||
+      tokenPredatesPasswordChange(socket.data.iat as number, currentProfile)
+    ) {
+      socket.disconnect(true)
+      return
+    }
+
+    const nextIsAdmin = currentProfile.role === 'admin'
+    if (nextIsAdmin === isAdmin) return
+    isAdmin = nextIsAdmin
+    socket.data.isAdmin = nextIsAdmin
+    if (nextIsAdmin) socket.join('admin')
+    else socket.leave('admin')
+
+    // Presence is per user, not per tab. A second still-connected socket may
+    // be in the middle of its own refresh, so calculate the current set from
+    // all sockets before publishing the user's admin-presence state.
+    const hasAdminSocket = [...io.sockets.sockets.values()].some(
+      (connectedSocket) => connectedSocket.data.uid === uid && connectedSocket.data.isAdmin === true
+    )
+    if (hasAdminSocket) onlineAdmins.add(uid)
+    else onlineAdmins.delete(uid)
+    io.emit('presence:update', { userId: uid, online: true, isAdmin: hasAdminSocket })
+  }, 60_000)
+  authRecheckTimer.unref?.()
+
   // Snapshot for the newly connected client (admins see member presence,
   // members see whether any admin is online).
   socket.emit('presence:state', {
@@ -411,6 +472,7 @@ io.on('connection', (socket: Socket) => {
   })
 
   socket.on('disconnect', () => {
+    clearInterval(authRecheckTimer)
     console.log(`[realtime] disconnected uid=${uid.slice(0, 8)}…`)
     const count = (onlineCount.get(uid) ?? 1) - 1
     if (count <= 0) {

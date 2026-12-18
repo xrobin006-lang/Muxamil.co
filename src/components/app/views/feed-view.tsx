@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import {
   Newspaper,
@@ -138,7 +138,10 @@ export default function FeedView() {
   const loadSeqRef = useRef(0)
   /** Mirror of `posts` for stable id-dedup checks inside socket handlers. */
   const postsRef = useRef<PostDTO[]>([])
-  postsRef.current = posts
+
+  useLayoutEffect(() => {
+    postsRef.current = posts
+  }, [posts])
 
   const bottomRef = useRef<HTMLDivElement>(null)
 

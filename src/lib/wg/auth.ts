@@ -15,18 +15,23 @@ export async function ensureLocalUser(auth: AppUser): Promise<User | null> {
 
   const byAuthId = await db.user.findUnique({ where: { supabaseUserId: auth.id } });
   if (byAuthId) {
+    // A Work Guideline role is an independent authorization decision. Only
+    // initialize it when the wg_users row is first created; never overwrite
+    // later admin/user changes from the user's Muxamil-wide role.
     return db.user.update({
       where: { id: byAuthId.id },
-      data: { email, name, role, emailVerifiedAt: byAuthId.emailVerifiedAt ?? new Date() },
+      data: { email, name, emailVerifiedAt: byAuthId.emailVerifiedAt ?? new Date() },
     });
   }
 
   const byEmail = await db.user.findUnique({ where: { email } });
   if (byEmail) {
     if (byEmail.supabaseUserId && byEmail.supabaseUserId !== auth.id) return null;
+    // Imported/previously provisioned WG rows keep their own role. Linking a
+    // Muxamil identity must not silently promote or demote that local account.
     return db.user.update({
       where: { id: byEmail.id },
-      data: { supabaseUserId: auth.id, name, role, emailVerifiedAt: byEmail.emailVerifiedAt ?? new Date() },
+      data: { supabaseUserId: auth.id, name, emailVerifiedAt: byEmail.emailVerifiedAt ?? new Date() },
     });
   }
 

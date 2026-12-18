@@ -279,19 +279,33 @@ export async function hostedVideoStatus(provider: VideoProvider, videoId: string
 export async function deleteHostedVideo(provider: VideoProvider, videoId: string): Promise<void> {
   if (provider === 'bunny') {
     const creds = bunnyCredentials()
-    if (!creds) return
-    await fetch(`${BUNNY_API}/library/${creds.libraryId}/videos/${encodeURIComponent(videoId)}`, {
+    if (!creds) throw new Error('Bunny Stream is not configured.')
+    const res = await fetch(`${BUNNY_API}/library/${creds.libraryId}/videos/${encodeURIComponent(videoId)}`, {
       method: 'DELETE',
       headers: { AccessKey: creds.apiKey },
-    }).catch(() => {})
+      signal: AbortSignal.timeout(15_000),
+    })
+    // A missing video is already in the desired state, so treat 404 as
+    // idempotent success. All other non-2xx responses must reach the caller.
+    if (!res.ok && res.status !== 404) {
+      throw new Error(`Bunny video deletion failed (${res.status}).`)
+    }
     return
   }
+
   const creds = cloudflareCredentials()
-  if (!creds) return
-  await fetch(`https://api.cloudflare.com/client/v4/accounts/${creds.accountId}/stream/videos/${encodeURIComponent(videoId)}`, {
+  if (!creds) throw new Error('Cloudflare Stream is not configured.')
+  const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${creds.accountId}/stream/videos/${encodeURIComponent(videoId)}`, {
     method: 'DELETE',
     headers: { Authorization: `Bearer ${creds.apiToken}` },
-  }).catch(() => {})
+    signal: AbortSignal.timeout(15_000),
+  })
+  if (res.status === 404) return
+  if (!res.ok) throw new Error(`Cloudflare video deletion failed (${res.status}).`)
+  const data = await res.json().catch(() => null) as { success?: boolean; errors?: Array<{ message?: string }> } | null
+  if (!data?.success) {
+    throw new Error(data?.errors?.[0]?.message || 'Cloudflare did not confirm video deletion.')
+  }
 }
 
 // ---------------------------------------------------------------------------

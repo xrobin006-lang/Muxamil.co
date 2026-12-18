@@ -12,7 +12,7 @@ import type { DmAttachmentDTO, DmMessageDTO, DmReactionDTO, DmReplyToDTO, DmUser
  * category column marks every DM conversation row.
  *
  * NO-DDL EXTENSIONS (this deployment cannot run DDL against the shared live
- * Supabase project — see supabase/migrations/2026-08-30-pending-features.sql):
+ * Supabase project — see docs/RELEASE-READINESS.md):
  *   • Message attachments / replies / soft deletes / voice flags ride a JSON
  *     envelope stored in messages.body (see DmEnvelope below). Pure text
  *     messages are stored PLAIN, so user-typed JSON can never be misparsed.

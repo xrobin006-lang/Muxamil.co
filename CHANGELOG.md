@@ -2,6 +2,24 @@
 
 All notable changes to the platform. Dates are UTC.
 
+## [Unreleased] — 2026-12-17 — Mobile video player sizing repair
+
+- Fixed the Learning Hub / Watch Guide YouTube IFrame API player sizing. The
+  generated iframe now receives the measured responsive viewport dimensions
+  in pixels through the official `setSize()` API instead of relying on
+  percentage iframe heights that can resolve incorrectly in mobile layouts.
+- Anchored YouTube and social-video iframes to positioned 16:9 wrappers so the
+  actual player fills the full video surface in feed posts, tutorial pages,
+  status previews, project videos and hosted-player views.
+- Kept YouTube's documented minimum 200 × 200 px player viewport, existing
+  player controls, progress tracking, playback speed, resume behavior,
+  fullscreen support and provider URLs.
+- Improved native video sizing in post attachments, status previews and
+  direct-message attachments to prevent narrow-screen overflow.
+- See `docs/MOBILE-VIDEO-RESPONSIVE-FIX-2026-12-17.md` for changed files and
+  verification limits. Production deployment and physical-device playback
+  testing remain separate steps; this source package has not been deployed.
+
 ## [1.3.0] — 2026-12-13 — “Learning Hub, Video Ecosystem & Premium PWA”
 
 The Website Features section transformed into a complete learning ecosystem,
@@ -148,7 +166,7 @@ Five major feature groups integrated into the existing platform — additive
 and backward-compatible, no existing feature removed or rebuilt. Runs on the
 existing `settings_versions` KV convention (no SQL editor action required);
 reference native-table migration ships at
-`supabase/migrations/2026-12-10-status-learninghub-pwa.sql` (optional).
+`docs/sql-reference/2026-12-10-status-learninghub-pwa-reference.sql` (optional).
 
 ### 1. WhatsApp-style Status system
 - Status Updates row at the top of Home with `ProfileAvatarWithStatus`

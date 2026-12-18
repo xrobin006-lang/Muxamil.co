@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertCircle, Loader2, Maximize2, Play, RotateCcw, Subtitles,
-  CheckCircle2, Volume2,
+  CheckCircle2, Volume2, ExternalLink,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -40,6 +40,7 @@ type YTPlayer = {
   getDuration(): number
   setPlaybackRate(rate: number): void
   destroy(): void
+  setSize(width: number, height: number): void
   getVideoLoadedFraction(): number
 }
 
@@ -56,27 +57,86 @@ declare global {
 }
 
 let ytApiPromise: Promise<void> | null = null
+const YT_API_SCRIPT_ID = 'muxamil-youtube-iframe-api'
 
+/**
+ * Load Google's official IFrame Player API exactly once.
+ * IMPORTANT: the API JavaScript is hosted on www.youtube.com; youtube-nocookie.com
+ * is the privacy-enhanced EMBED host, not the API script host.
+ * Failed attempts reject and clear the shared promise so the Retry control can
+ * make a genuinely fresh request instead of reusing a permanently-resolved one.
+ */
 function loadYouTubeApi(): Promise<void> {
+  if (window.YT?.Player) return Promise.resolve()
   if (ytApiPromise) return ytApiPromise
-  ytApiPromise = new Promise<void>((resolve) => {
-    if (window.YT?.Player) {
-      resolve()
-      return
+
+  const pending = new Promise<void>((resolve, reject) => {
+    let settled = false
+    let timeoutId: number | null = null
+    let script: HTMLScriptElement | null = null
+    const previousReady = window.onYouTubeIframeAPIReady
+
+    const restoreReadyHandler = (handler: () => void) => {
+      if (window.onYouTubeIframeAPIReady === handler) {
+        window.onYouTubeIframeAPIReady = previousReady
+      }
     }
-    const prev = window.onYouTubeIframeAPIReady
-    window.onYouTubeIframeAPIReady = () => {
-      prev?.()
-      resolve()
+
+    const finish = (handler: () => void, error?: Error) => {
+      if (settled) return
+      settled = true
+      if (timeoutId !== null) window.clearTimeout(timeoutId)
+      restoreReadyHandler(handler)
+      if (error) {
+        // Remove a failed script so the next user retry can request it again.
+        if (script && !window.YT?.Player) script.remove()
+        reject(error)
+      } else {
+        resolve()
+      }
     }
-    const s = document.createElement('script')
-    s.src = 'https://www.youtube-nocookie.com/iframe_api'
-    s.async = true
-    s.referrerPolicy = 'strict-origin-when-cross-origin' // error-153 guard
-    document.head.appendChild(s)
-    // Safety: resolve after 8s even if the CDN never answers — the player
-    // shows the network error state instead of an infinite spinner.
-    setTimeout(() => resolve(), 8000)
+
+    const handleReady = () => {
+      try {
+        previousReady?.()
+      } catch {
+        // A third-party callback must not prevent the official API from
+        // becoming available to this player.
+      }
+      if (window.YT?.Player) finish(handleReady)
+      else finish(handleReady, new Error('YouTube reported that its player API loaded, but the Player interface was unavailable.'))
+    }
+
+    window.onYouTubeIframeAPIReady = handleReady
+
+    timeoutId = window.setTimeout(() => {
+      if (window.YT?.Player) finish(handleReady)
+      else finish(handleReady, new Error('The YouTube IFrame Player API timed out. Check network access to www.youtube.com and retry.'))
+    }, 15000)
+
+    script = document.getElementById(YT_API_SCRIPT_ID) as HTMLScriptElement | null
+    if (!script) {
+      script = document.createElement('script')
+      script.id = YT_API_SCRIPT_ID
+      script.src = 'https://www.youtube.com/iframe_api'
+      script.async = true
+      script.referrerPolicy = 'strict-origin-when-cross-origin'
+      // Reuse the document nonce when present; CSP also explicitly allows the
+      // official API origin for browsers without strict-dynamic support.
+      const nonceSource = document.querySelector<HTMLScriptElement>('script[nonce]')
+      if (nonceSource?.nonce) script.nonce = nonceSource.nonce
+    }
+
+    script.addEventListener('error', () => {
+      finish(handleReady, new Error('The YouTube IFrame Player API could not be downloaded. Check your connection or content blocker and retry.'))
+    }, { once: true })
+
+    if (!script.isConnected) document.head.appendChild(script)
+  })
+
+  ytApiPromise = pending.catch((error: unknown) => {
+    ytApiPromise = null
+    throw error
   })
   return ytApiPromise
 }
@@ -142,14 +202,22 @@ export function HybridPlayer({
   })
   const [showSubs, setShowSubs] = useState(false)
   const [subsOn, setSubsOn] = useState(!!tracks?.some((t) => t.isDefault))
+  const [failedPosterUrl, setFailedPosterUrl] = useState<string | null>(null)
 
   const ytHostRef = useRef<HTMLDivElement | null>(null)
+  // Observe a stable wrapper: YT.Player replaces ytHostRef's child with an iframe.
+  const ytViewportRef = useRef<HTMLDivElement | null>(null)
+  const ytResizeObserverRef = useRef<ResizeObserver | null>(null)
   const ytPlayerRef = useRef<YTPlayer | null>(null)
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const iframeRef = useRef<HTMLIFrameElement | null>(null)
   const firstPlayRef = useRef(false)
   const completedRef = useRef(false)
   const progressTimerRef = useRef<number | null>(null)
+  // The API script can load successfully while the embedded player never
+  // reaches onReady (blocked iframe, unavailable video, privacy extension,
+  // or network interruption). Bound that state so the UI never spins forever.
+  const playerReadyTimerRef = useRef<number | null>(null)
   const startedAtRef = useRef(startAt)
   const retryCountRef = useRef(0)
   const lastReportRef = useRef({ pos: 0, dur: 0 })
@@ -175,6 +243,10 @@ export function HybridPlayer({
 
   const fail = useCallback(
     (e: PlayerErrorKind) => {
+      if (playerReadyTimerRef.current !== null) {
+        window.clearTimeout(playerReadyTimerRef.current)
+        playerReadyTimerRef.current = null
+      }
       setErr(e)
       setMode('error')
       onError?.(e)
@@ -188,16 +260,62 @@ export function HybridPlayer({
   const [ytRetryTick, setYtRetryTick] = useState(0)
 
   const initYouTube = useCallback(async () => {
+    if (playerReadyTimerRef.current !== null) {
+      window.clearTimeout(playerReadyTimerRef.current)
+      playerReadyTimerRef.current = null
+    }
     setMode('loading')
     setErr(null)
-    await loadYouTubeApi()
-    if (!window.YT?.Player) {
-      fail({ kind: 'network', message: 'The YouTube player could not load. Check your connection and retry.', retryable: true })
+    try {
+      await loadYouTubeApi()
+    } catch (error) {
+      fail({
+        kind: 'network',
+        message: error instanceof Error
+          ? error.message
+          : 'The YouTube player service could not load. Check your connection and retry.',
+        retryable: true,
+      })
       return
     }
-    if (!ytHostRef.current) return
-    ytPlayerRef.current?.destroy()
-    ytPlayerRef.current = new window.YT.Player(ytHostRef.current, {
+    if (!window.YT?.Player) {
+      fail({ kind: 'network', message: 'The YouTube player API is unavailable. Check your connection and retry.', retryable: true })
+      return
+    }
+    if (!ytHostRef.current || !ytViewportRef.current) {
+      fail({ kind: 'network', message: 'The video player container is not available. Reload the tutorial and retry.', retryable: true })
+      return
+    }
+    ytResizeObserverRef.current?.disconnect()
+    ytResizeObserverRef.current = null
+    try { ytPlayerRef.current?.destroy() } catch { /* previous iframe may already be detached */ }
+    ytPlayerRef.current = null
+    const getViewportSize = () => {
+      const rect = ytViewportRef.current?.getBoundingClientRect()
+      return {
+        width: Math.max(200, Math.round(rect?.width ?? 0)),
+        height: Math.max(200, Math.round(rect?.height ?? 0)),
+      }
+    }
+    const initialSize = getViewportSize()
+    try {
+      // The API-ready event only confirms that the JavaScript library loaded.
+      // The iframe has a separate readiness event. Bound that second phase as
+      // well, otherwise a blocked iframe can leave a permanent spinner.
+      playerReadyTimerRef.current = window.setTimeout(() => {
+        playerReadyTimerRef.current = null
+        const pendingPlayer = ytPlayerRef.current
+        try { pendingPlayer?.destroy() } catch { /* iframe may already be gone */ }
+        if (ytPlayerRef.current === pendingPlayer) ytPlayerRef.current = null
+        fail({
+          kind: 'network',
+          message: 'YouTube loaded its player library, but the video frame did not become ready. Check that youtube.com and youtube-nocookie.com are reachable, then retry or open the video on YouTube.',
+          retryable: true,
+        })
+      }, 20000)
+      ytPlayerRef.current = new window.YT.Player(ytHostRef.current, {
+      width: initialSize.width,
+      height: initialSize.height,
       videoId: source.kind === 'youtube' ? source.videoId : '',
       host: 'https://www.youtube-nocookie.com',
       playerVars: {
@@ -209,9 +327,45 @@ export function HybridPlayer({
       },
       events: {
         onReady: () => {
+          if (playerReadyTimerRef.current !== null) {
+            window.clearTimeout(playerReadyTimerRef.current)
+            playerReadyTimerRef.current = null
+          }
           setMode('ready')
           const p = ytPlayerRef.current
-          if (!p) return
+          const viewport = ytViewportRef.current
+          if (!p || !viewport) return
+          // YT.Player defaults to a small intrinsic size when explicit dimensions
+          // are omitted. Size it to the actual responsive host and keep it synced
+          // when the phone rotates or the layout breakpoint changes.
+          const applyResponsiveSize = () => {
+            const { width, height } = getViewportSize()
+            // setSize() is the IFrame API's supported sizing mechanism. Keep
+            // the generated cross-origin iframe at those exact measured pixel
+            // dimensions instead of switching it to percentage dimensions:
+            // percentage heights can resolve against an auto-sized ancestor
+            // on mobile and leave the YouTube viewport at its small default
+            // size in the top-left of the otherwise full-size player shell.
+            try { p.setSize(width, height) } catch { /* player may be destroying */ }
+            const frame = viewport.querySelector('iframe')
+            if (frame) {
+              frame.style.position = 'absolute'
+              frame.style.top = '0'
+              frame.style.left = '0'
+              frame.style.width = `${width}px`
+              frame.style.height = `${height}px`
+              frame.style.display = 'block'
+              frame.style.maxWidth = '100%'
+              frame.style.border = '0'
+              frame.style.margin = '0'
+            }
+          }
+          applyResponsiveSize()
+          if (typeof ResizeObserver !== 'undefined') {
+            ytResizeObserverRef.current?.disconnect()
+            ytResizeObserverRef.current = new ResizeObserver(applyResponsiveSize)
+            ytResizeObserverRef.current.observe(viewport)
+          }
           try { p.setPlaybackRate(speed) } catch { /* pre-ready call is safe to skip */ }
           // Auto-resume to the saved position (user got here by clicking play).
           if (startedAtRef.current > 3) {
@@ -237,6 +391,10 @@ export function HybridPlayer({
           if (e.data === 1) markFirstPlay()
         },
         onError: (e: YTEvent & { data: number }) => {
+          if (playerReadyTimerRef.current !== null) {
+            window.clearTimeout(playerReadyTimerRef.current)
+            playerReadyTimerRef.current = null
+          }
           const kind = ytErrorKind(e.data)
           if (kind.retryable && retryCountRef.current < 2) {
             retryCountRef.current += 1
@@ -247,7 +405,18 @@ export function HybridPlayer({
           fail(kind)
         },
       },
-    })
+      })
+    } catch (error) {
+      if (playerReadyTimerRef.current !== null) {
+        window.clearTimeout(playerReadyTimerRef.current)
+        playerReadyTimerRef.current = null
+      }
+      fail({
+        kind: 'network',
+        message: error instanceof Error ? error.message : 'The YouTube player could not be initialized. Retry playback.',
+        retryable: true,
+      })
+    }
   }, [source, speed, report, markFirstPlay, onCompleted, fail])
 
   // Retry effect — replaces the self-calling closure.
@@ -320,6 +489,10 @@ export function HybridPlayer({
   useEffect(() => {
     return () => {
       if (progressTimerRef.current) window.clearInterval(progressTimerRef.current)
+      if (playerReadyTimerRef.current !== null) window.clearTimeout(playerReadyTimerRef.current)
+      playerReadyTimerRef.current = null
+      ytResizeObserverRef.current?.disconnect()
+      ytResizeObserverRef.current = null
       ytPlayerRef.current?.destroy()
       ytPlayerRef.current = null
     }
@@ -339,6 +512,10 @@ export function HybridPlayer({
   // Ref/timer cleanup on source change — never during render.
   useEffect(() => {
     if (prevKey === key) return
+    if (playerReadyTimerRef.current !== null) {
+      window.clearTimeout(playerReadyTimerRef.current)
+      playerReadyTimerRef.current = null
+    }
     firstPlayRef.current = false
     completedRef.current = false
     retryCountRef.current = 0
@@ -347,12 +524,16 @@ export function HybridPlayer({
       window.clearInterval(progressTimerRef.current)
       progressTimerRef.current = null
     }
+    ytResizeObserverRef.current?.disconnect()
+    ytResizeObserverRef.current = null
     ytPlayerRef.current?.destroy()
     ytPlayerRef.current = null
   }, [prevKey, key, startAt])
 
-  // ---- ERROR state ----------------------------------------------------------
-  if (mode === 'error' && err) {
+  // ---- ERROR state (hosted players only) -----------------------------------
+  // YouTube has a persistent mount branch below so its API target remains in
+  // the DOM from the initial facade through loading, ready and retry states.
+  if (mode === 'error' && err && !isYouTube) {
     return (
       <div
         role="alert"
@@ -384,6 +565,98 @@ export function HybridPlayer({
     )
   }
 
+  // ---- Persistent YouTube mount --------------------------------------------
+  // The IFrame Player API replaces its target element with an iframe. Keep the
+  // target mounted even while the facade/loading UI changes; otherwise React
+  // unmounts ytHostRef when mode becomes "loading", and initYouTube resumes
+  // after await loadYouTubeApi() with a null ref (the previous regression).
+  // Keeping one stable host also makes the first play and retries deterministic.
+  if (isYouTube && source.kind === 'youtube') {
+    return (
+      <div className={cn('relative isolate aspect-video min-h-[200px] w-full min-w-0 overflow-hidden rounded-xl bg-[#0b0f1a]', className)}>
+        <div ref={ytViewportRef} className="absolute inset-0 h-full w-full overflow-hidden">
+          <div ref={ytHostRef} className="absolute inset-0 h-full w-full" />
+        </div>
+
+        {mode === 'facade' && (
+          <button
+            type="button"
+            onClick={start}
+            className="group absolute inset-0 z-10 block h-full w-full overflow-hidden rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            aria-label={`Play tutorial: ${title}`}
+          >
+            {posterUrl && failedPosterUrl !== posterUrl ? (
+              <img
+                src={posterUrl}
+                alt=""
+                loading="lazy"
+                className="h-full w-full object-cover opacity-80 transition group-hover:opacity-100"
+                onError={() => setFailedPosterUrl(posterUrl)}
+              />
+            ) : (
+              <span className="absolute inset-0 bg-gradient-to-br from-violet-950 via-slate-950 to-fuchsia-950" aria-hidden="true" />
+            )}
+            <span className="absolute inset-0 flex items-center justify-center" aria-hidden="true">
+              <span className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 to-fuchsia-600 text-white shadow-xl transition-transform group-hover:scale-110">
+                <Play className="ml-1 h-7 w-7" fill="currentColor" />
+              </span>
+            </span>
+            {startAt > 3 && (
+              <span className="absolute left-3 top-3 rounded-full bg-black/70 px-2.5 py-1 text-[11px] font-medium text-white/95 backdrop-blur">
+                Resume {fmtTime(startAt)}
+              </span>
+            )}
+            <span className="absolute bottom-2 right-2 rounded bg-black/60 px-1.5 py-0.5 text-[10px] font-medium text-white/90">
+              YouTube
+            </span>
+          </button>
+        )}
+
+        {mode === 'loading' && (
+          <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#0b0f1a]" role="status" aria-label="Loading player">
+            <Loader2 className="h-7 w-7 animate-spin text-violet-400" aria-hidden="true" />
+          </div>
+        )}
+
+        {mode === 'error' && err && (
+          <div role="alert" className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-4 rounded-xl bg-[#0b0f1a] px-6 text-center">
+            <AlertCircle className="h-9 w-9 text-amber-500" aria-hidden="true" />
+            <div>
+              <p className="text-sm font-semibold text-slate-100">Playback problem</p>
+              <p className="mt-1 max-w-md text-sm leading-relaxed text-slate-400">{err.message}</p>
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              {err.retryable && (
+                <Button onClick={() => { retryCountRef.current = 0; start() }} variant="outline" size="sm">
+                  <RotateCcw className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                  Retry playback
+                </Button>
+              )}
+              <a
+                href={`https://www.youtube.com/watch?v=${encodeURIComponent(source.videoId)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-md border border-white/20 bg-white/10 px-3 text-sm font-medium text-white transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+              >
+                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                Watch on YouTube
+              </a>
+              <Button onClick={() => window.location.reload()} variant="outline" size="sm">
+                <RotateCcw className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                Reload player
+              </Button>
+            </div>
+            <p className="text-xs text-slate-500">
+              {err.kind === 'network' ? 'Temporary network error — retrying usually fixes it.' :
+               err.kind === 'processing' ? 'The video is still processing.' :
+               'This condition is permanent — the video needs attention from the admin.'}
+            </p>
+          </div>
+        )}
+      </div>
+    )
+  }
+
   // ---- FACADE (click-to-load — never autolaunch a player) -------------------
   if (mode === 'facade') {
     return (
@@ -396,9 +669,17 @@ export function HybridPlayer({
         )}
         aria-label={`Play tutorial: ${title}`}
       >
-        {posterUrl ? (
-          <img src={posterUrl} alt="" loading="lazy" className="h-full w-full object-cover opacity-80 transition group-hover:opacity-100" />
-        ) : null}
+        {posterUrl && failedPosterUrl !== posterUrl ? (
+          <img
+            src={posterUrl}
+            alt=""
+            loading="lazy"
+            className="h-full w-full object-cover opacity-80 transition group-hover:opacity-100"
+            onError={() => setFailedPosterUrl(posterUrl)}
+          />
+        ) : (
+          <span className="absolute inset-0 bg-gradient-to-br from-violet-950 via-slate-950 to-fuchsia-950" aria-hidden="true" />
+        )}
         <span className="absolute inset-0 flex items-center justify-center" aria-hidden="true">
           <span className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 to-fuchsia-600 text-white shadow-xl transition-transform group-hover:scale-110">
             <Play className="ml-1 h-7 w-7" fill="currentColor" />
@@ -426,25 +707,16 @@ export function HybridPlayer({
   }
 
   // ---- READY -----------------------------------------------------------------
-  // YouTube: the YT.Player replaces the host div with its iframe.
-  if (isYouTube) {
-    return (
-      <div className={cn('relative aspect-video w-full overflow-hidden rounded-xl bg-black', className)}>
-        <div ref={ytHostRef} className="h-full w-full" />
-      </div>
-    )
-  }
-
   // Hosted: provider iframe (adaptive streaming + their player controls),
   // with our speed/resume contract handled by the page through refs.
   return (
-    <div className={cn('relative aspect-video w-full overflow-hidden rounded-xl bg-black', className)}>
+    <div className={cn('relative isolate aspect-video w-full min-w-0 overflow-hidden rounded-xl bg-black', className)}>
       <iframe
         ref={iframeRef}
         key={hostedEmbedUrl ?? 'hosted'}
         src={hostedEmbedUrl ?? 'about:blank'}
         title={title}
-        className="h-full w-full"
+        className="absolute inset-0 block h-full w-full border-0"
         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
         allowFullScreen
         referrerPolicy="strict-origin-when-cross-origin"

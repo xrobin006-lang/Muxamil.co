@@ -151,6 +151,19 @@ function postBucketFor(mime: string): string {
 
 export async function POST(req: NextRequest) {
   return guard(async () => {
+    // Enforce a request-envelope cap before parsing multipart form data.
+    // The largest accepted file is 100 MiB; 2 MiB is reserved for framing.
+    // The proxy performs the same early check. Configure an ingress body cap
+    // too, because chunked requests may not provide Content-Length.
+    const rawContentLength = req.headers.get('content-length')
+    const maxMultipartBytes = 102 * 1024 * 1024
+    if (rawContentLength !== null) {
+      if (!/^\d+$/.test(rawContentLength)) return fail('Invalid Content-Length header.', 400)
+      if (rawContentLength.length > 20 || BigInt(rawContentLength) > BigInt(maxMultipartBytes)) {
+        return fail('Upload request is too large.', 413)
+      }
+    }
+
     const user = await getActiveUser()
     if (!user) return errors.unauthorized()
 
@@ -185,10 +198,13 @@ export async function POST(req: NextRequest) {
 
     const buf = Buffer.from(await file.arrayBuffer())
     const sniffed = sniff(buf)
-    // For types we can sniff, the sniffed type must match the declared family.
-    if (sniffed && sniffed !== declaredMime) {
-      const sniffedAllowed = !!limits.types[sniffed]
-      if (!sniffedAllowed) return fail('This file type is not allowed here.')
+    // For formats we can identify from magic bytes, require an exact MIME
+    // match. Merely checking that both MIME types are allowed can store (for
+    // example) PNG bytes with a JPEG content-type and extension.
+    const isCompatibleIsoBmff = sniffed === 'video/mp4' &&
+      ['video/quicktime', 'audio/mp4', 'audio/x-m4a'].includes(declaredMime)
+    if (sniffed && sniffed !== declaredMime && !isCompatibleIsoBmff) {
+      return fail('The file content does not match its declared file type.')
     }
 
     // Guarantee the stored object keeps a sane extension for the declared MIME.

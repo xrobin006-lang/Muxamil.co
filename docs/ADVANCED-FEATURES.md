@@ -19,7 +19,7 @@ Feature groups:
 
 The live Supabase project cannot accept DDL from the app (no DB password —
 the same constraint documented in
-`supabase/migrations/2026-08-30-pending-features.sql`). Following the
+`docs/sql-reference/2026-08-30-pending-features-reference.sql`). Following the
 established convention (`src/lib/compat-store.ts`), all new structures are
 namespaced KV rows in the existing `settings_versions` table:
 
@@ -36,7 +36,7 @@ namespaced KV rows in the existing `settings_versions` table:
 | `mux:post_video:<postId>` | Social video embed of a post |
 
 A reference SQL migration with equivalent native tables ships at
-`supabase/migrations/2026-12-10-status-learninghub-pwa.sql` for the day DB
+`docs/sql-reference/2026-12-10-status-learninghub-pwa-reference.sql` for the day DB
 access exists. It is optional: the KV rows are the source of truth either way.
 
 Anonymous viewer identification is deliberately approximate: a random
@@ -162,7 +162,7 @@ Posts / Select Date (calendar picker, bounded 1990→today) / Clear filter.
 Dates are Pakistan-local (Asia/Karachi, fixed UTC+05:00). The server
 converts the picked PKT date into UTC boundaries and filters in the
 database (`created_at >= start AND < end`) — server-side, with the existing
-keyset pagination, likes/views/comments/pinned behavior untouched. The
+keyset pagination, likes/views/pinned behavior untouched. Member comment endpoints remain retired in the current source; admin moderation still covers historical comment rows. The
 browser's timezone is never used.
 
 ## 5. Social video embedding in posts

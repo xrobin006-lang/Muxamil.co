@@ -43,6 +43,14 @@ type BeforeInstallPromptEvent = Event & {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
 }
 
+type PwaWindow = Window & {
+  __muxamilDeferredInstallPrompt?: BeforeInstallPromptEvent | null
+}
+
+type InstallNavigator = Navigator & {
+  install?: () => Promise<void>
+}
+
 // ---------------------------------------------------------------------------
 // Platform detection (computed once, lazily — SSR-safe defaults)
 // ---------------------------------------------------------------------------
@@ -129,15 +137,32 @@ function computeStatus(): void {
 function boot(): void {
   if (booted || typeof window === 'undefined') return
   booted = true
+  const host = window as PwaWindow
 
+  // The root-layout beforeInteractive bridge captures the event before React
+  // hydration. Adopt it now if it fired before this module was initialized.
+  const adoptCapturedPrompt = () => {
+    const captured = host.__muxamilDeferredInstallPrompt
+    if (captured && captured !== deferred) {
+      deferred = captured
+      computeStatus()
+      publish()
+    }
+  }
+  adoptCapturedPrompt()
+  window.addEventListener('muxamil:beforeinstallprompt', adoptCapturedPrompt)
+
+  // Keep this direct listener as a fallback for later browser re-offers.
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault() // we surface our own button at a user-chosen moment
     deferred = e as BeforeInstallPromptEvent
+    host.__muxamilDeferredInstallPrompt = deferred
     computeStatus()
     publish()
   })
   window.addEventListener('appinstalled', () => {
     deferred = null
+    host.__muxamilDeferredInstallPrompt = null
     state = {
       status: 'installed',
       platform: detectPlatform(),
@@ -177,24 +202,56 @@ export function getInstallState(): InstallState {
  */
 export async function promptInstall(): Promise<'accepted' | 'dismissed' | 'unavailable'> {
   boot()
-  if (!deferred) return 'unavailable'
-  const ev = deferred
+
+  // Legacy Chromium path. Call prompt() synchronously from the button action.
+  if (deferred) {
+    const ev = deferred
+    state = { ...state, status: 'prompting' }
+    publish()
+    try {
+      await ev.prompt()
+      const choice = await ev.userChoice
+      deferred = null // one-shot per event
+      ;(window as PwaWindow).__muxamilDeferredInstallPrompt = null
+      state = {
+        ...state,
+        status: choice.outcome === 'accepted' ? 'accepted' : 'dismissed',
+      }
+      publish()
+      return choice.outcome
+    } catch {
+      deferred = null
+      ;(window as PwaWindow).__muxamilDeferredInstallPrompt = null
+      computeStatus()
+      publish()
+      return 'unavailable'
+    }
+  }
+
+  // Newer Web Install API. This call must happen directly in the click task,
+  // before any await, or the browser's transient user activation is lost.
+  const install = (navigator as InstallNavigator).install
+  if (typeof install !== 'function') return 'unavailable'
+
   state = { ...state, status: 'prompting' }
   publish()
   try {
-    await ev.prompt()
-    const choice = await ev.userChoice
-    deferred = null // one-shot per event
+    await install.call(navigator)
+    state = { ...state, status: 'accepted' }
+    publish()
+    return 'accepted'
+  } catch (error) {
+    const name =
+      error && typeof error === 'object' && 'name' in error
+        ? String((error as { name?: unknown }).name)
+        : ''
+    const dismissed = name === 'AbortError' || name === 'NotAllowedError'
     state = {
       ...state,
-      status: choice.outcome === 'accepted' ? 'accepted' : 'dismissed',
+      status: dismissed ? 'dismissed' : 'unavailable',
+      unavailableReason: dismissed ? null : state.unavailableReason,
     }
     publish()
-    return choice.outcome
-  } catch {
-    deferred = null
-    computeStatus()
-    publish()
-    return 'unavailable'
+    return dismissed ? 'dismissed' : 'unavailable'
   }
 }

@@ -94,6 +94,7 @@ function draftKey(userId: string | undefined, referenceId: string): string | nul
 
 export function WorkflowView({ referenceId }: { referenceId: string }) {
   const { user, settings } = useApp();
+  const currentUserId = user?.id;
   const reduce = useReducedMotion();
   const [submission, setSubmission] = useState<SubmissionDTO | null>(null);
   const [methods, setMethods] = useState<PaymentMethodPublic[]>([]);
@@ -127,7 +128,7 @@ export function WorkflowView({ referenceId }: { referenceId: string }) {
       setMethods(data.paymentMethods ?? []);
       if (data.submission.status === "AWAITING_PAYMENT_DETAILS") {
         // Resume a half-filled payment form if the member refreshes mid-step.
-        const key = draftKey(user?.id, referenceId);
+        const key = draftKey(currentUserId, referenceId);
         if (key) {
           try {
             const raw = window.sessionStorage.getItem(key);
@@ -177,7 +178,7 @@ export function WorkflowView({ referenceId }: { referenceId: string }) {
     } catch (err) {
       setLoadError((err as Error).message);
     }
-  }, [referenceId, user?.id]);
+  }, [referenceId, currentUserId]);
 
   useEffect(() => {
     void load();

@@ -1,45 +1,57 @@
-SOURCE-FILE-MANIFEST — Muxamil.co-Complete-Source-Code-2026-12-13.zip
-Generated : 2026-12-13 (UTC)
-Root      : Muxamil.co-Complete-Source-Code/
-Files     : 604 (602 project files + 2 manifest files)
-All paths below are relative to the root folder, sorted alphabetically.
-This list reflects the exact file contents of the archive.
+Muxamil.co consolidated source file manifest
+Snapshot: 2026-12-17
+Files listed: 621
 
-------------------------------------------------------------
 .env.example
 .gitignore
 CHANGELOG.md
 Caddyfile
-DELIVERY-REPORT-ADMIN-OPTIMIZATION.md
-DELIVERY-REPORT-LEARNING-HUB.md
-DELIVERY-REPORT.md
 LICENSE
 MANIFEST.md
-README-APPLY-ADMIN-PATCH.txt
-README-APPLY-REPAIR.txt
-README-APPLY-SINGLE-ACCOUNT-SSO.txt
-README-APPLY-UX-PATCH.txt
 README.md
 README.txt
-SOURCE-BACKUP-INFO.txt
-SOURCE-FILE-MANIFEST.txt
-SOURCE-PACKAGE-README.md
-bun.lock
 components.json
 docs/ADVANCED-FEATURES.md
 docs/API.md
 docs/ARCHITECTURE.md
+docs/CONSOLIDATED-FINAL-AUDIT.md
 docs/DEPLOYMENT.md
 docs/ENVIRONMENT.md
+docs/FINAL-REPAIR-AND-RELEASE-REPORT.md
 docs/INCIDENT_RESPONSE.md
+docs/LOCKFILE-BOOTSTRAP.md
+docs/MOBILE-VIDEO-PLAYBACK-REPAIR.md
+docs/MOBILE-VIDEO-RESPONSIVE-FIX-2026-12-17.md
+docs/RELEASE-READINESS.md
+docs/RELEASE-VERIFICATION-FIXES-2026-12-16.md
+docs/RESPONSIVE-QA-MATRIX.md
 docs/SECURITY.md
 docs/SETUP.md
 docs/TROUBLESHOOTING.md
 docs/WORK-GUIDELINE-INTEGRATION.md
+docs/history/DELIVERY-REPORT-ADMIN-OPTIMIZATION.md
+docs/history/DELIVERY-REPORT-LEARNING-HUB.md
+docs/history/DELIVERY-REPORT.md
+docs/history/MUXAMIL-REPAIR-STATUS-V5.md
+docs/history/README-APPLY-ADMIN-PATCH.txt
+docs/history/README-APPLY-REPAIR.txt
+docs/history/README-APPLY-SINGLE-ACCOUNT-SSO.txt
+docs/history/README-APPLY-UX-PATCH.txt
+docs/history/README.md
+docs/history/REPAIR-STATUS-V4.md
+docs/history/REPAIR-STATUS.md
+docs/history/SOURCE-BACKUP-INFO.txt
+docs/history/SOURCE-PACKAGE-README.md
+docs/lockfile-snapshots/package-lock.v5-stale.json
+docs/lockfile-snapshots/realtime-bun.v5-stale.lock
+docs/lockfile-snapshots/root-bun.v5-stale.lock
+docs/sql-reference/2026-08-30-pending-features-reference.sql
+docs/sql-reference/2026-09-05-followers-push-obsolete.sql
+docs/sql-reference/2026-12-10-status-learninghub-pwa-reference.sql
+docs/sql-reference/2026-12-13-learninghub-upgrade-reference.sql
 eslint.config.mjs
 mini-services/.gitkeep
 mini-services/realtime-service/.env.example
-mini-services/realtime-service/bun.lock
 mini-services/realtime-service/index.ts
 mini-services/realtime-service/package.json
 next-env.d.ts
@@ -81,6 +93,7 @@ scripts/deploy.sh
 scripts/dev.sh
 scripts/e2e-checkout.sh
 scripts/export-work-guideline-data.py
+scripts/guarded-prisma-reset.mjs
 scripts/healthcheck.sh
 scripts/import-work-guideline-data.ts
 scripts/migrate-work-guideline-storage.ts
@@ -88,8 +101,10 @@ scripts/package.sh
 scripts/qa-admin.ts
 scripts/security-audit.sh
 scripts/setup.sh
+scripts/start-standalone.mjs
 scripts/test-learning-hub.ts
 scripts/test-new-features.ts
+scripts/verify-release.ps1
 scripts/verify-zip.sh
 scripts/watchdog.ts
 src/app/api/admin/ai/auto/route.ts
@@ -500,8 +515,8 @@ src/generated/wg-prisma/edge.js
 src/generated/wg-prisma/index-browser.js
 src/generated/wg-prisma/index.d.ts
 src/generated/wg-prisma/index.js
-src/generated/wg-prisma/libquery_engine-debian-openssl-3.0.x.so.node
 src/generated/wg-prisma/package.json
+src/generated/wg-prisma/query_engine-windows.dll.node
 src/generated/wg-prisma/query_engine_bg.js
 src/generated/wg-prisma/query_engine_bg.wasm
 src/generated/wg-prisma/runtime/edge-esm.js
@@ -601,14 +616,9 @@ src/proxy.ts
 src/stores/app-store.ts
 src/stores/presence-store.ts
 supabase/migrations/2026-08-30-init-schema.sql
-supabase/migrations/2026-08-30-pending-features.sql
-supabase/migrations/2026-09-05-followers-push.sql
 supabase/migrations/2026-11-21-work-guideline-integration.sql
-supabase/migrations/2026-12-10-status-learninghub-pwa.sql
-supabase/migrations/2026-12-13-learninghub-upgrade.sql
+supabase/migrations/2026-12-15-commhub-runtime-requirements.sql
 tailwind.config.ts
 tsconfig.json
 tsconfig.scoped.json
 vercel.json
-------------------------------------------------------------
-End of manifest — 604 files.

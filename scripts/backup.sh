@@ -29,7 +29,18 @@ warn() { printf '  \033[33m⚠\033[0m %s\n' "$1"; }
 command -v tar >/dev/null 2>&1 || fail "tar is required."
 
 echo "▶ packing source → $TAR"
-tar -czf "$TAR" \
+# Build the include list from paths that actually exist. The clean source
+# archive intentionally omits stale generated lockfiles; npm/bun generate fresh
+# lockfiles after dependency resolution. Never let a missing optional lockfile
+# produce a partially-created backup tarball.
+INCLUDES=(src public supabase prisma mini-services scripts docs)
+for path in db package.json package-lock.json bun.lock tsconfig.json next.config.ts \
+  tailwind.config.ts postcss.config.mjs eslint.config.mjs components.json \
+  README.md CHANGELOG.md LICENSE .env.example .gitignore Caddyfile; do
+  [ ! -e "$path" ] || INCLUDES+=("$path")
+done
+
+if ! tar -czf "$TAR" \
   --exclude='node_modules' \
   --exclude='*/node_modules' \
   --exclude='.git' \
@@ -43,11 +54,10 @@ tar -czf "$TAR" \
   --exclude='.DS_Store' --exclude='Thumbs.db' \
   --exclude='skills' --exclude='.zassets' --exclude='.zscripts' \
   --exclude='tool-results' --exclude='upload' \
-  src public supabase prisma mini-services scripts docs db \
-  package.json bun.lock tsconfig.json next.config.ts tailwind.config.ts \
-  postcss.config.mjs eslint.config.mjs components.json \
-  README.md CHANGELOG.md LICENSE .env.example .gitignore Caddyfile \
-  2>/dev/null || true
+  "${INCLUDES[@]}" 2>/dev/null; then
+  rm -f "$TAR"
+  fail "tar creation failed — no partial backup was kept."
+fi
 
 [ -s "$TAR" ] || fail "archive is empty — check paths."
 ok "source archive: $TAR ($(du -h "$TAR" | cut -f1))"

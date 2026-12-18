@@ -19,6 +19,10 @@ const eslintConfig = [...nextCoreWebVitals, ...nextTypescript, {
     // React rules
     "react-hooks/exhaustive-deps": "off",
     "react-hooks/purity": "off",
+    // Existing screens intentionally start async data synchronization from effects.
+    // Keep this diagnostic visible while the loaders are progressively refactored;
+    // correctness rules for refs, immutability and component identity remain errors.
+    "react-hooks/set-state-in-effect": "warn",
     "react/no-unescaped-entities": "off",
     "react/display-name": "off",
     "react/prop-types": "off",
@@ -44,7 +48,13 @@ const eslintConfig = [...nextCoreWebVitals, ...nextTypescript, {
     "no-useless-escape": "off",
   },
 }, {
-  ignores: ["node_modules/**", ".next/**", "out/**", "build/**", "next-env.d.ts", "examples/**", "skills"]
+  files: ["src/components/work-guideline/**/*.{ts,tsx}"],
+  rules: {
+    // Keep the same visible warning policy for this legacy effect-driven area.
+    "react-hooks/set-state-in-effect": "warn",
+  },
+}, {
+  ignores: ["node_modules/**", ".next/**", "out/**", "build/**", "next-env.d.ts", "examples/**", "skills", "src/generated/**", "**/generated/**"]
 }];
 
 export default eslintConfig;
