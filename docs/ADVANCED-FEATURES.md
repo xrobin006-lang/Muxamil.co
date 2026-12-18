@@ -19,7 +19,7 @@ Feature groups:
 
 The live Supabase project cannot accept DDL from the app (no DB password —
 the same constraint documented in
-`supabase/migrations/2026-08-30-pending-features.sql`). Following the
+`docs/sql-reference/2026-08-30-pending-features-reference.sql`). Following the
 established convention (`src/lib/compat-store.ts`), all new structures are
 namespaced KV rows in the existing `settings_versions` table:
 
@@ -36,7 +36,7 @@ namespaced KV rows in the existing `settings_versions` table:
 | `mux:post_video:<postId>` | Social video embed of a post |
 
 A reference SQL migration with equivalent native tables ships at
-`supabase/migrations/2026-12-10-status-learninghub-pwa.sql` for the day DB
+`docs/sql-reference/2026-12-10-status-learninghub-pwa-reference.sql` for the day DB
 access exists. It is optional: the KV rows are the source of truth either way.
 
 Anonymous viewer identification is deliberately approximate: a random
@@ -49,10 +49,21 @@ rows "Anonymous visitor".
 
 ## 1. Status system
 
-**Who can publish:** admins always; members only when the admin grants
-permission (Admin Panel → Statuses → Permissions). All authorization is
-enforced server-side in `/api/statuses/publish` — a member without
-permission gets 403 even on direct API calls.
+**Who can publish:** admins always. For members the admin picks a global
+publishing mode (Admin Panel → Statuses → Permissions, §9A):
+
+- **Allow all users to publish statuses** — every eligible member can
+  publish; new members receive access automatically, no individual grants
+  needed. Blocked members are excluded (server-side check per publish).
+- **Selected members only** — the original system: only explicitly granted
+  members (search → Grant; grants are stored permanently and reactivate
+  whenever this mode is on).
+- **Disabled — admins only.**
+
+All authorization is enforced server-side in `/api/statuses/publish` via
+`canPublishStatus` — a member without permission gets 403 even on direct
+API calls. Switching modes never erases individual grants; the KV rows
+(`mux:status_perm:<uuid>`) persist untouched.
 
 **Publishing sources** (StatusPublisher dialog, Dashboard status row → "+"):
 - Device gallery: photo (≤10–15 MB) or video (≤100 MB) via `/api/upload`
@@ -81,8 +92,10 @@ resume, mute, prev / next, keyboard navigation, viewer list for owners.
 **Admin management** (Admin Panel → Statuses):
 - Active tab: extend expiry (1–168h), hide (moderation), delete, view counts
 - Expired & hidden tab: restore or delete
-- Permissions tab: global publishing switch, search members, grant/revoke,
-  review permitted publishers
+- Permissions tab: three clearly-labelled groups — 1 · Global publishing
+  access (the mode selector above), 2 · Individual member permissions
+  (search & grant), 3 · Permitted publishers (revoke). Switching the global
+  mode never erases individual grants.
 - Publish dialog with all five sources
 
 Realtime events (`status:new`, `status:updated`, `status:removed`) refresh
@@ -149,7 +162,7 @@ Posts / Select Date (calendar picker, bounded 1990→today) / Clear filter.
 Dates are Pakistan-local (Asia/Karachi, fixed UTC+05:00). The server
 converts the picked PKT date into UTC boundaries and filters in the
 database (`created_at >= start AND < end`) — server-side, with the existing
-keyset pagination, likes/views/comments/pinned behavior untouched. The
+keyset pagination, likes/views/pinned behavior untouched. Member comment endpoints remain retired in the current source; admin moderation still covers historical comment rows. The
 browser's timezone is never used.
 
 ## 5. Social video embedding in posts

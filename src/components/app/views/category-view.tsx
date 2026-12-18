@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { createElement, useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { ChevronLeft, FileText, Loader2, RefreshCw, SearchX } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -241,8 +241,13 @@ export default function CategoryView({ categorySlug }: { categorySlug: string })
   }
 
   const gradient = categoryGradient(category.color)
-  const Icon = iconFor(category.icon)
-  const iconColor = gradient ? category.color : undefined
+  // Keep the CSS color strictly non-null: CategoryDTO allows null, while
+  // React.CSSProperties.color only accepts a valid color string or undefined.
+  const categoryIconColor = category.color ?? undefined
+  const categoryIcon = createElement(iconFor(category.icon), {
+    className: 'h-10 w-10 shrink-0 drop-shadow-sm sm:h-12 sm:w-12',
+    ...(gradient && categoryIconColor ? { style: { color: categoryIconColor } } : {}),
+  })
 
   // ---- Category page ---------------------------------------------------------
   return (
@@ -295,10 +300,7 @@ export default function CategoryView({ categorySlug }: { categorySlug: string })
             aria-hidden="true"
           >
             {/* The category's own explore-tile icon, reused at page scale */}
-            <Icon
-              className="h-10 w-10 shrink-0 drop-shadow-sm sm:h-12 sm:w-12"
-              style={iconColor ? { color: iconColor } : undefined}
-            />
+            {categoryIcon}
             <div
               className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full bg-white/10 blur-2xl"
               aria-hidden="true"

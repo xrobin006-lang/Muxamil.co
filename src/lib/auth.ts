@@ -21,7 +21,11 @@ const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7 // 7 days
 function getSecret(): Uint8Array {
   const secret = process.env.SESSION_SECRET
   if (!secret) throw new Error('[config] Missing SESSION_SECRET — copy .env.example to .env.')
-  return new TextEncoder().encode(secret)
+  const encoded = new TextEncoder().encode(secret)
+  if (encoded.byteLength < 32) {
+    throw new Error('[config] SESSION_SECRET must contain at least 32 bytes. Generate it with a cryptographically secure random generator.')
+  }
+  return encoded
 }
 
 export async function createSessionToken(userId: string): Promise<string> {

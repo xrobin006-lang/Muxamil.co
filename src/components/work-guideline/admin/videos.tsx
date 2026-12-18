@@ -482,7 +482,7 @@ export function AdminVideos() {
                     <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground/70">Preview ({ratioLabel(effectiveRatio.w, effectiveRatio.h)} · {effectiveRatio.origin})</p>
                     <div className="overflow-hidden rounded-xl border border-border bg-black">
                       <div
-                        className="mx-auto"
+                        className="relative mx-auto overflow-hidden"
                         style={{
                           aspectRatio: `${effectiveRatio.w} / ${effectiveRatio.h}`,
                           width: `min(100%, calc(230px * ${previewRatio}))`,
@@ -496,7 +496,7 @@ export function AdminVideos() {
                           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
                           allowFullScreen
                           referrerPolicy="strict-origin-when-cross-origin"
-                          className="h-full w-full border-0"
+                          className="absolute inset-0 block h-full w-full border-0"
                         />
                       </div>
                     </div>

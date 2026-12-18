@@ -14,10 +14,10 @@ import {
   ArrowRight,
   Plus,
   Activity,
-  Tags,
   FolderKanban,
   ShoppingBag,
   Package,
+  UserPlus,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -31,6 +31,14 @@ import { formatPrice } from '@/lib/store-format'
 import { UserAvatar } from '../../components/user-avatar'
 import { VerifiedBadge } from '../../components/verified-badge'
 import { OrderStatusChip, PaymentStatusChip } from '../../components/product-card'
+import {
+  PaymentQueuePanel,
+  QuickActions,
+  WgSubmissionCenter,
+  WgSupportInbox,
+  useWgStats,
+  type WgStats,
+} from '../../components/admin-dashboard-widgets'
 import { cn } from '@/lib/utils'
 import type { View } from '@/stores/app-store'
 
@@ -77,6 +85,8 @@ type StatsResponse = AdminStats & {
   projects: ProjectSnapshot
 }
 
+/** Work-Guideline stats bundle (single request; see admin-dashboard-widgets). */
+
 type StatCard = {
   key: string
   label: string
@@ -95,6 +105,8 @@ export default function AdminDashboard() {
   const [loading, setLoading] = useState(true)
   const [platformName, setPlatformName] = useState('the platform')
   const refreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  /** WG ops stats — one request powering the Submission Center + Payment Queue. */
+  const wgStats = useWgStats(0) as WgStats | null
 
   // Platform name for the greeting subtitle — public endpoint, decorative fallback.
   useEffect(() => {
@@ -200,6 +212,14 @@ export default function AdminDashboard() {
         sub: `${stats.verifiedUsers.toLocaleString()} verified`,
       },
       {
+        key: 'newUsers',
+        label: 'New members',
+        value: stats.newUsers ?? 0,
+        icon: UserPlus,
+        view: { name: 'admin-users' },
+        sub: 'joined in the last 7 days',
+      },
+      {
         key: 'verifiedUsers',
         label: 'Verified',
         value: stats.verifiedUsers,
@@ -250,6 +270,15 @@ export default function AdminDashboard() {
         value: stats.blockedUsers,
         icon: ShieldAlert,
         view: { name: 'admin-users', filter: 'blocked' },
+      },
+      {
+        key: 'openReports',
+        label: 'Open reports',
+        value: stats.openReports ?? 0,
+        icon: ShieldAlert,
+        view: { name: 'admin-moderation' },
+        amber: (stats.openReports ?? 0) > 0,
+        pulse: (stats.openReports ?? 0) > 0,
       },
       // Informational only — deliberately not navigable (nothing to drill into).
       {
@@ -388,39 +417,18 @@ export default function AdminDashboard() {
         })}
       </section>
 
-      {/* Quick actions */}
-      <section aria-label="Quick actions" className="flex flex-wrap items-center gap-2">
-        <Button size="sm" onClick={() => navigate({ name: 'admin-posts' })}>
-          <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" /> Create post
-        </Button>
-        <Button size="sm" variant={stats.pendingPosts > 0 ? 'default' : 'outline'} onClick={() => navigate({ name: 'admin-approvals' })}>
-          <Clock3 className="mr-1.5 h-4 w-4" aria-hidden="true" />
-          Review approvals
-          <span
-            className={cn(
-              'ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-semibold',
-              stats.pendingPosts > 0
-                ? 'bg-amber-500/20 text-amber-700 dark:text-amber-300'
-                : 'bg-muted text-muted-foreground',
-            )}
-          >
-            {stats.pendingPosts.toLocaleString()}
-          </span>
-        </Button>
-        {stats.store && (
-          <Button size="sm" variant="outline" onClick={() => navigate({ name: 'admin-store', section: 'products' })}>
-            <Package className="mr-1.5 h-4 w-4" aria-hidden="true" /> Add product
-          </Button>
-        )}
-        {stats.projects && (
-          <Button size="sm" variant="outline" onClick={() => navigate({ name: 'admin-projects' })}>
-            <FolderKanban className="mr-1.5 h-4 w-4" aria-hidden="true" /> Add project
-          </Button>
-        )}
-        <Button size="sm" variant="outline" onClick={() => navigate({ name: 'admin-categories' })}>
-          <Tags className="mr-1.5 h-4 w-4" aria-hidden="true" /> Categories
-        </Button>
-      </section>
+      {/* Quick actions — the ten mandatory operations (spec §5B), including
+          Review Work Submissions, Payment Queue and Add Website Tutorial. */}
+      <QuickActions
+        pendingSubmissions={wgStats?.pendingSubmissions ?? stats.pendingPosts}
+        paymentsPending={wgStats?.paymentsPending ?? 0}
+        openOrders={stats.store?.openOrders ?? 0}
+      />
+
+      {/* Work Hub ops — Submission Center + Payment Queue + support inbox */}
+      <WgSupportInbox stats={wgStats} />
+      <WgSubmissionCenter stats={wgStats} />
+      <PaymentQueuePanel stats={wgStats} />
 
       {/* Recent orders — commerce at a glance, with a direct line into each chat */}
       {showOrdersPanel && (

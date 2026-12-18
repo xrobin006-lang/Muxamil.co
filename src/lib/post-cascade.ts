@@ -54,6 +54,48 @@ async function countWhereIn(table: string, column: string, values: string[]): Pr
   return count ?? 0
 }
 
+/**
+ * Legacy cleanup-only relations are not part of the current fresh schema and
+ * have no active writer in this source tree. Keep cleaning them when they
+ * exist in an older live database, but do not let their absence block deletion
+ * of a post. Only known missing-relation responses are tolerated; permission,
+ * network, and all other database errors still fail the cascade.
+ */
+function isMissingOptionalRelation(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false
+  const code = String(error.code ?? '').toUpperCase()
+  const message = String(error.message ?? '')
+  return code === '42P01' || code === 'PGRST205' ||
+    /relation ["']?[^"']+["']? does not exist/i.test(message) ||
+    /could not find the table .* in the schema cache/i.test(message)
+}
+
+async function countOptionalLegacyWhereIn(
+  table: string,
+  column: string,
+  values: string[],
+): Promise<number> {
+  if (values.length === 0) return 0
+  const { count, error } = await supabase
+    .from(table)
+    .select('id', { count: 'exact', head: true })
+    .in(column, values)
+  if (error && isMissingOptionalRelation(error)) return 0
+  if (error) throw new Error(error.message)
+  return count ?? 0
+}
+
+async function deleteOptionalLegacyWhereIn(
+  table: string,
+  column: string,
+  values: string[],
+): Promise<void> {
+  if (values.length === 0) return
+  const { error } = await supabase.from(table).delete().in(column, values)
+  if (error && isMissingOptionalRelation(error)) return
+  if (error) throw new Error(error.message)
+}
+
 /** Hard-delete one or more posts (and every dependent row). Post ids must exist. */
 export async function hardDeletePosts(postIds: string[]): Promise<CascadeSummary> {
   if (postIds.length === 0) {
@@ -88,13 +130,11 @@ export async function hardDeletePosts(postIds: string[]): Promise<CascadeSummary
       commentIds.length > 0
         ? countWhereIn('mux_comment_likes', 'comment_id', commentIds)
         : Promise.resolve(0),
-      commentIds.length > 0
-        ? countWhereIn('mux_mentions', 'comment_id', commentIds)
-        : Promise.resolve(0),
+      countOptionalLegacyWhereIn('mux_mentions', 'comment_id', commentIds),
       countWhereIn('mux_post_likes', 'post_id', postIds),
       countWhereIn('mux_post_views', 'post_id', postIds),
       countWhereIn('mux_bookmarks', 'post_id', postIds),
-      countWhereIn('mux_cta_clicks', 'post_id', postIds),
+      countOptionalLegacyWhereIn('mux_cta_clicks', 'post_id', postIds),
       countWhereIn('mux_notifications', 'entity_id', postIds),
       (async () => {
         // Loose "postId:userId" composite refs used by like notifications.
@@ -109,11 +149,7 @@ export async function hardDeletePosts(postIds: string[]): Promise<CascadeSummary
 
   // --- sequential deletes; any error stops the cascade -----------------------
   if (commentIds.length > 0) {
-    const { error: mentionErr } = await supabase
-      .from('mux_mentions')
-      .delete()
-      .in('comment_id', commentIds)
-    if (mentionErr) throw new Error(mentionErr.message)
+    await deleteOptionalLegacyWhereIn('mux_mentions', 'comment_id', commentIds)
 
     const { error: commentLikeErr } = await supabase
       .from('mux_comment_likes')
@@ -134,8 +170,7 @@ export async function hardDeletePosts(postIds: string[]): Promise<CascadeSummary
   const { error: bookmarkErr } = await supabase.from('mux_bookmarks').delete().in('post_id', postIds)
   if (bookmarkErr) throw new Error(bookmarkErr.message)
 
-  const { error: ctaErr } = await supabase.from('mux_cta_clicks').delete().in('post_id', postIds)
-  if (ctaErr) throw new Error(ctaErr.message)
+  await deleteOptionalLegacyWhereIn('mux_cta_clicks', 'post_id', postIds)
 
   const { error: attErr2 } = await supabase
     .from('mux_post_attachments')

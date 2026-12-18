@@ -92,7 +92,7 @@ export function YouTubePlayer({
   }
 
   return (
-    <div className={cn('relative aspect-video w-full overflow-hidden rounded-xl bg-black', className)}>
+    <div className={cn('relative isolate aspect-video w-full min-w-0 overflow-hidden rounded-xl bg-black', className)}>
       {!iframeReady && (
         <div className="absolute inset-0 z-10 flex items-center justify-center bg-black" aria-hidden="true">
           <Loader2 className="h-6 w-6 animate-spin text-white/70" />
@@ -103,7 +103,7 @@ export function YouTubePlayer({
         key={videoId}
         src={src}
         title={title}
-        className="h-full w-full"
+        className="absolute inset-0 block h-full w-full border-0"
         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
         allowFullScreen
         referrerPolicy="strict-origin-when-cross-origin"

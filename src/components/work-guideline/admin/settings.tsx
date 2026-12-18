@@ -18,6 +18,23 @@ import type { PublicSettings } from "@/components/work-guideline/provider";
 import { toast } from "sonner";
 import { cn } from "@/lib/wg/utils";
 
+type FieldProps = {
+  label: string;
+  hint?: string;
+  children: React.ReactNode;
+  id: string;
+};
+
+function Field({ label, hint, children, id }: FieldProps) {
+  return (
+    <div className="space-y-2">
+      <Label htmlFor={id}>{label}</Label>
+      {children}
+      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+    </div>
+  );
+}
+
 /**
  * Website & Currency Settings — branding copy, landing content, platform
  * rules and the centralized currency configuration, each behind clearly
@@ -77,14 +94,6 @@ export function AdminSettings() {
       setSaving(false);
     }
   };
-
-  const Field = ({ label, hint, children, id }: { label: string; hint?: string; children: React.ReactNode; id: string }) => (
-    <div className="space-y-2">
-      <Label htmlFor={id}>{label}</Label>
-      {children}
-      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
-    </div>
-  );
 
   const tabs = [
     { key: "website" as const, label: "Website Settings", icon: Settings2 },

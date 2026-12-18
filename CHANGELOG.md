@@ -2,13 +2,171 @@
 
 All notable changes to the platform. Dates are UTC.
 
+## [Unreleased] — 2026-12-17 — Mobile video player sizing repair
+
+- Fixed the Learning Hub / Watch Guide YouTube IFrame API player sizing. The
+  generated iframe now receives the measured responsive viewport dimensions
+  in pixels through the official `setSize()` API instead of relying on
+  percentage iframe heights that can resolve incorrectly in mobile layouts.
+- Anchored YouTube and social-video iframes to positioned 16:9 wrappers so the
+  actual player fills the full video surface in feed posts, tutorial pages,
+  status previews, project videos and hosted-player views.
+- Kept YouTube's documented minimum 200 × 200 px player viewport, existing
+  player controls, progress tracking, playback speed, resume behavior,
+  fullscreen support and provider URLs.
+- Improved native video sizing in post attachments, status previews and
+  direct-message attachments to prevent narrow-screen overflow.
+- See `docs/MOBILE-VIDEO-RESPONSIVE-FIX-2026-12-17.md` for changed files and
+  verification limits. Production deployment and physical-device playback
+  testing remain separate steps; this source package has not been deployed.
+
+## [1.3.0] — 2026-12-13 — “Learning Hub, Video Ecosystem & Premium PWA”
+
+The Website Features section transformed into a complete learning ecosystem,
+plus genuine PWA installation. Additive only — every existing feature, record
+and YouTube URL preserved; User Panel functionality untouched.
+Full details: `DELIVERY-REPORT-LEARNING-HUB.md`.
+
+### Premium Dashboard
+- New **MUXAMIL LEARNING HUB** card: deep charcoal, purple aurora lighting,
+  animated border glow, pulsing play badge, staggered heading entrance, spec
+  text and “Watch Tutorials →” CTA. All CSS-only, `prefers-reduced-motion`
+  honored. Placement per spec §4.4: header → status/feed controls → Learning
+  Hub → Install card → date filters → posts.
+- **Install Muxamil.co card** rebuilt on ONE centralized install controller
+  (`src/lib/pwa-install.ts`): six accurate states (available / prompting /
+  accepted / dismissed / installed / unavailable), the real native
+  `beforeinstallprompt` prompt, honest iOS Share → Add to Home Screen
+  guidance, in-app-browser (WhatsApp/Facebook) detection with open-in-browser
+  guidance, purple-gradient CTA, and lightweight install analytics.
+
+### Tutorial library — compact rows
+- Library redesigned: single-column horizontal rows (icon | title /
+  description / category · duration · Video guide | play + chevron) — no more
+  16:9 thumbnail grids or duplicated Featured/Recently-Added sections.
+- **Automatic Feature Icon engine**: deterministic keyword matching over
+  title + category + feature name + tags (41 unit tests). Priority: admin
+  image > admin icon > smart icon > clean default.
+- Search (titles, descriptions, categories, feature names, tags), category
+  chips with counts, Saved filter, Clear all filters.
+- **My Learning Progress** (real data: completed / in progress / not started /
+  overall %) and **Continue learning** rails with resume positions.
+
+### Tutorial viewing — premium player
+- New **HybridPlayer**: YouTube via the official IFrame Player API; hosted
+  videos (Bunny/Cloudflare Stream) via the provider’s official iframe.
+  Click-to-load facade (nothing loads until the user presses play).
+- Typed playback-error taxonomy incl. **error 153** (missing Referer header —
+  fixed app-wide via Referrer-Policy), with bounded retry + backoff for
+  transient errors, Retry/Reload controls, and honest permanent-failure
+  messages.
+- **Continue Watching**: cross-device playback progress (periodic + pause +
+  visibility-change + navigation saves, server-throttled against meaningless
+  writes), resume badge on the facade, Start Again.
+- Playback speed 0.5x–2x (persisted), click-to-seek chapters (collapsible),
+  Save for Later bookmarks, optional feedback (yes / partial / still need
+  help), related tutorials (admin-curated first, then same category),
+  prev/next.
+
+### Hybrid video hosting
+- Provider adapter layer (Bunny Stream selected; Cloudflare Stream alternate)
+  with honest configuration gating: `GET /api/admin/hosted-video` reports the
+  real state; no env vars → the admin form shows “not configured” and nothing
+  is faked. Signed one-time upload tickets; the previous source is kept until
+  the provider verifies the new video. YouTube remains the default source.
+
+### Admin intelligence
+- Tutorial form covers every spec §24 group: source management (YouTube /
+  direct upload with progress + cancel / existing hosted), artwork (custom
+  image / 40-icon library / automatic), chapters, subtitles (SRT auto-converted
+  to VTT server-side), related tutorials, tags, feature name, scheduled
+  publishing.
+- New **Analytics** tab (real recorded events: views, unique viewers, avg
+  watch, completion rate, most/least watched, popular categories, custom date
+  range), **Video health** tab (recheck via provider/oEmbed — a failed probe
+  never marks a video broken), **Feedback** tab (responses, needs-improvement,
+  user questions).
+- **Scheduled publishing**: draft + future time; flipped server-side only
+  (Vercel cron every 5 min with `CRON_SECRET`, guarded re-read at flip time);
+  “New tutorial published” notifications fan out through the EXISTING
+  notification system with `/?tutorial=<slug>` deep links.
+
+### PWA fixes
+- `site.webmanifest` + `manifest.json` aligned (theme `#7c3aed`, official
+  branding icons, maskable); viewport theme-color updated.
+- **Root cause found and fixed**: `useServiceWorker` existed but was never
+  mounted by any component — the PWA could never register its service worker,
+  so it was never installable. Now wired into both entry paths
+  (commhub-app + work-guideline page). Browser-verified: SW registers and
+  activates at scope `/`.
+- CSP `frame-src` extended for the Bunny/Cloudflare players (both files kept
+  in sync); the one YouTube embed missing `referrerPolicy` (project-view)
+  fixed.
+
+### Data & security
+- All new structures follow the existing KV convention (`mux:wf_progress`,
+  `wf_bookmark`, `wf_feedback`, `wf_event`, `wf_health`, `pwa_event`) — zero
+  DDL; a reference-only SQL migration ships for the day DB access exists.
+  New upload categories (`wf-media`, `wf-subtitle`) are admin-only,
+  server-enforced; SRT converted to VTT before storage.
+- New env names documented in `.env.example` (values never shipped):
+  `VIDEO_PROVIDER`, `BUNNY_API_KEY`+`BUNNY_LIBRARY_ID` or
+  `CLOUDFLARE_API_TOKEN`+`CLOUDFLARE_ACCOUNT_ID`, `CRON_SECRET`.
+
+## [1.2.0] — 2026-12-11 — “Admin Panel Optimization & Global Control”
+
+The existing Admin Panel reorganized and expanded — additive only, zero
+feature regressions, User Panel untouched. No database migration required.
+Full details: `DELIVERY-REPORT-ADMIN-OPTIMIZATION.md`.
+
+### Admin Dashboard — priority redesign
+- New **Work Guideline — Submission Center** widget: 8 live counts (new,
+  pending reviews, under review, approved, rejected, payment pending, paid,
+  overdue) with deep links and a prominent “Review All Submissions →”.
+- New **Payment Queue** panel: approved-awaiting-payout rows with
+  server-stored deadlines, overdue/due-soon badges, approved dates and
+  review deep links (24-hour tracking; deadlines are never recomputed
+  client-side).
+- New stat cards: New members (7-day window), Open reports (live pulse),
+  WG pending; all cards deep-link into their management pages with filters.
+- Quick actions rebuilt: Create Post, Add Product, Review Work Submissions,
+  Payment Queue, **Add Website Tutorial** (opens the existing editor in
+  create mode), Manage Tutorials, Manage Users, Manage Status Permissions,
+  View New Orders, Payments — all on the first screen.
+
+### Global Status Publishing Permission
+- Three admin-selectable modes, enforced server-side in
+  `canPublishStatus`: **Allow all users** (every eligible member; blocked
+  members excluded), **Selected members only** (the original grant system),
+  **Disabled** (admins only).
+- Permissions tab reorganized into three labelled groups (Global access /
+  Individual grants / Permitted publishers). Switching modes never erases
+  individual grants — they persist and reactivate.
+- Backward compatible: stored rows without a mode keep the exact previous
+  behavior (derived from the legacy `publishingEnabled` boolean).
+
+### Navigation & search
+- Sidebar reorganized into 9 spec-aligned groups; every previous item kept
+  exactly once; param-aware active states (store sections, statuses tabs,
+  website-features create mode all highlight their own entry).
+- Admin search palette (Ctrl/Cmd+K): +3 screens (Status Management, Status
+  Permissions, Website Features) and +3 high-frequency actions (Add website
+  tutorial, Review work submissions, Open payment queue).
+
+### APIs (additive — existing consumers unaffected)
+- `/api/work-guideline/admin/stats`: +underReview, rejected, paid, gmail,
+  card counts and a `paymentQueue` snapshot (approved rows incl.
+  `approvedAt` derived from status history).
+- `/api/admin/stats`: +newUsers (7-day) and +openReports counts.
+- `/api/statuses` GET: +`publishingMode` in the response payload.
+
 ## [1.1.0] — 2026-12-10 — “Advanced Platform Features”
 
 Five major feature groups integrated into the existing platform — additive
 and backward-compatible, no existing feature removed or rebuilt. Runs on the
 existing `settings_versions` KV convention (no SQL editor action required);
 reference native-table migration ships at
-`supabase/migrations/2026-12-10-status-learninghub-pwa.sql` (optional).
+`docs/sql-reference/2026-12-10-status-learninghub-pwa-reference.sql` (optional).
 
 ### 1. WhatsApp-style Status system
 - Status Updates row at the top of Home with `ProfileAvatarWithStatus`

@@ -39,7 +39,7 @@ Start here: `bash scripts/healthcheck.sh`, then match a symptom below.
 | Symptom | Cause → Fix |
 |---|---|
 | Upload rejected: “file type not allowed” / sniff error | MIME allowlist or magic-byte sniff caught a mismatch — real extensions only; per-category limits apply |
-| Avatars/media broken (404 URLs) | Supabase storage bucket missing → run `supabase/migrations/2026-08-30-init-schema.sql` (creates the 5 buckets, idempotent) |
+| Avatars/media broken (404 URLs) | Supabase bucket missing → run the base migration plus `2026-12-15-commhub-runtime-requirements.sql` (the latter adds the `mux-banners` bucket); back up and inspect existing projects first |
 | DM attachments won’t load | private bucket signed URLs expired — re-open the conversation (URLs are re-signed) |
 | Empty feed/store on a fresh Supabase project | normal — data seeds via the admin UI; store config row optional (defaults kick in) |
 | Admin verify/block 403 | `ADMIN_BOOTSTRAP_*` unset/wrong, or target isn’t `role='admin'` (SETUP.md §5) |
@@ -51,7 +51,7 @@ Start here: `bash scripts/healthcheck.sh`, then match a symptom below.
 | `next build` fails on fonts | `next/font/google` downloads at build time — needs network; retry or configure a font mirror |
 | `deploy.sh start` dies instantly | check `server.log` tail printed by the script (usually port or missing build) |
 | Healthy app but pages blank in prod | stale client bundle vs new `NEXT_PUBLIC_*` — rebuild |
-| npm/Bun mixed installs | pick one (Bun recommended); delete `node_modules` + lockfile mismatch issues disappear |
+| npm/Bun mixed installs | pick one package manager; use `npm install` or `bun install` to generate a fresh lockfile first, then use frozen/clean installs only against that generated lock |
 
 ## Diagnostics toolbox
 

@@ -323,12 +323,12 @@ export function StatusViewer({ groups, startGroupIndex, startItem = 0, open, onC
           )}
 
           {item.kind === 'youtube' && youtube && (
-            <div className="aspect-video h-full w-full">
+            <div className="relative isolate aspect-video w-full min-w-0 overflow-hidden">
               <iframe
                 key={item.id}
                 src={`${youtube.embedUrl}${muted ? '&mute=1' : ''}`}
                 title={item.caption || 'YouTube status'}
-                className="h-full w-full"
+                className="absolute inset-0 block h-full w-full border-0"
                 allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                 allowFullScreen
                 referrerPolicy="strict-origin-when-cross-origin"

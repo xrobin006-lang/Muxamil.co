@@ -231,7 +231,7 @@ export function StatusPublisher({
                        
                       <img src={mediaUrl} alt="Status preview" className="max-h-64 w-full object-contain" />
                     ) : (
-                      <video src={mediaUrl} controls className="max-h-64 w-full" />
+                      <video src={mediaUrl} controls playsInline className="block max-h-64 w-full max-w-full object-contain" />
                     )}
                   </div>
                   <div className="flex items-center justify-between text-xs text-muted-foreground">

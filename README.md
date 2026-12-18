@@ -1,9 +1,10 @@
 # Muxamil.co — CommHub
 
-**Stay Connected. Stay Informed.** A production-ready, WhatsApp-style community
-platform: official announcements, member communities with approval workflow,
-private admin↔member support chat, realtime updates, and AI-assisted
-engagement — all in a fast single-page app.
+**Stay Connected. Stay Informed.** A feature-rich, WhatsApp-style community
+platform source package: official announcements, member communities with
+approval workflow, private admin↔member support chat, realtime updates, and
+AI-assisted engagement. Production release still requires the checks in
+`docs/RELEASE-READINESS.md`.
 
 Built with **Next.js 16 (App Router) + TypeScript + Tailwind CSS 4 +
 shadcn/ui**, backed by **Supabase** (Postgres, Auth, Storage) and a small
@@ -35,8 +36,9 @@ shadcn/ui**, backed by **Supabase** (Postgres, Auth, Storage) and a small
 **Members**
 - Register / login (Supabase Auth, httpOnly JWT sessions)
 - Personalized feed: search, category chips, Latest/Popular sorting, pinned posts
-- Engagement: likes, views (deduped), threaded comments with mentions,
-  comment likes, bookmarks (Saved), follows
+- Engagement: likes, views (deduped), bookmarks (Saved), and follows
+- Chat @mentions; member post-comment endpoints are intentionally retired in
+  the current source (legacy admin moderation remains for historical rows)
 - Verified-member communities with admin approval workflow
 - Private support chat with the admin team (images / files, read receipts)
 - Realtime everything (socket.io): new posts, notifications, messages
@@ -138,19 +140,34 @@ them — the app fails fast with a clear error if a required variable is missing
    [`supabase/migrations/2026-08-30-init-schema.sql`](supabase/migrations/2026-08-30-init-schema.sql)
    and run it. This creates all 19 `mux_*` tables, indexes, RLS, triggers,
    storage buckets, and the settings seed row — idempotent, safe to re-run.
-3. **Optional features** — [`2026-08-30-pending-features.sql`](supabase/migrations/2026-08-30-pending-features.sql)
-   documents poll tables, notification preferences and profile banners for
-   when you want to enable them.
-4. **Grab your keys** — *Settings → API*: project URL, publishable key and
+3. **Work Guideline schema (when enabled)** — apply
+   [`2026-11-21-work-guideline-integration.sql`](supabase/migrations/2026-11-21-work-guideline-integration.sql)
+   after the base schema.
+4. **CommHub runtime migration** — apply
+   [`2026-12-15-commhub-runtime-requirements.sql`](supabase/migrations/2026-12-15-commhub-runtime-requirements.sql)
+   after the preceding migrations. It adds the missing banner bucket/column,
+   notification preferences and AI engagement tables used by source code.
+   Back up and verify the live schema before applying.
+5. **Reference SQL is not executable migration input** — see
+   [`docs/sql-reference/`](docs/sql-reference/). Do not apply those files.
+   Polls are not implemented in the current app and are not provisioned.
+6. **Existing shared-template tables are also required** — this source uses
+   `settings_versions`, `feature_flags`, `user_activity`, `conversations`,
+   `conversation_participants`, `messages`, `profiles`, `homepage_sections`,
+   and `audit_logs`. Their authoritative DDL is not included in this ZIP;
+   restore them from the original shared Supabase template migrations. Do not
+   create guessed substitutes. See [`docs/RELEASE-READINESS.md`](docs/RELEASE-READINESS.md)
+   for read-only schema checks and the exact dependency list.
+7. **Grab your keys** — *Settings → API*: project URL, publishable key and
    secret key go into `.env`.
-5. **Auth** — email/password is used; no extra providers needed. The schema's
+8. **Auth** — email/password is used; no extra providers needed. The schema's
    `on_auth_user_created` trigger auto-creates a `mux_profiles` row for every
    signup.
 
 **Storage buckets** (created by the migration):
 `mux-avatars` (public) · `mux-post-images` (public) · `mux-post-videos`
-(public) · `mux-post-documents` (public) · `mux-message-attachments` (private,
-served via signed URLs).
+(public) · `mux-post-documents` (public) · `mux-banners` (public) ·
+`mux-message-attachments` (private, served via signed URLs).
 
 ---
 
@@ -282,7 +299,8 @@ your first commit.
 ├── public/
 │   ├── branding/                # muxamil-logo.png · muxamil-logo-icon.png
 │   └── favicon-32.png, icon-*.png, apple-touch-icon.png
-├── supabase/migrations/         # init schema + pending features (SQL)
+├── supabase/migrations/         # ordered base, WG and runtime SQL migrations
+├── docs/sql-reference/          # historical/reference SQL — do not apply
 ├── mini-services/
 │   └── realtime-service/        # socket.io sidecar + scheduler (Bun)
 ├── src/

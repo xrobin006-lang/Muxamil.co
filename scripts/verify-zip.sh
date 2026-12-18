@@ -8,7 +8,7 @@
 #   A. Archive integrity + secrets absence (real .env, node_modules, .git, maps)
 #   B. Required files present (app source, assets, configs, scripts, docs)
 #   C. Assets that broke last time: logos, favicons, OG image, manifest, robots
-#   D. --extract-smoke: extract to a temp dir, verify structure + setup.sh runs
+#   D. --extract-smoke: extract to a temp dir and verify core files survived
 # Exit 0 = all pass; 1 = failures listed.
 # ============================================================================
 set -uo pipefail
@@ -41,7 +41,7 @@ hasnot '\.log$'                              && ok "no logs"                    
 has   '\.env\.example'                       && ok ".env.example present"               || bad ".env.example MISSING"
 
 echo "B. Application code MUST be present"
-for f in 'package\.json' 'bun\.lock' 'next\.config\.ts' 'tsconfig\.json' \
+for f in 'package\.json' 'next\.config\.ts' 'tsconfig\.json' \
          'tailwind\.config\.ts' 'postcss\.config\.mjs' 'components\.json' \
          'eslint\.config\.mjs' 'prisma/schema\.prisma' 'Caddyfile' 'README\.md' \
          'src/app/page\.tsx' 'src/app/layout\.tsx' 'src/app/globals\.css' \
@@ -50,6 +50,7 @@ for f in 'package\.json' 'bun\.lock' 'next\.config\.ts' 'tsconfig\.json' \
          'mini-services/realtime-service/package\.json' \
          'supabase/migrations/.*init-schema\.sql' \
          'scripts/setup\.sh' 'scripts/build\.sh' 'scripts/deploy\.sh' \
+         'scripts/start-standalone\.mjs' \
          'docs/SETUP\.md' 'docs/DEPLOYMENT\.md' 'docs/SECURITY\.md' \
          'CHANGELOG\.md' 'LICENSE' 'MANIFEST\.md' \
          'src/components/app/views/checkout-view\.tsx' \
@@ -63,36 +64,26 @@ for f in 'package\.json' 'bun\.lock' 'next\.config\.ts' 'tsconfig\.json' \
   has "$f" && ok "present: $f" || bad "MISSING: $f"
 done
 api_routes="$(printf '%s\n' "$entries" | grep -c 'src/app/api/.*route\.ts' || true)"
-[ "$api_routes" -ge 99 ] && ok "API routes: $api_routes (45 admin + 54 member = 99 expected)" || bad "API routes only $api_routes (expected 99)"
+[ "$api_routes" -ge 150 ] && ok "API routes: $api_routes (150+ expected)" || bad "API routes only $api_routes (expected 150+)"
 views="$(printf '%s\n' "$entries" | grep -c 'views/.*\.tsx' || true)"
 [ "$views" -ge 35 ] && ok "SPA view files: $views" || bad "SPA views only $views (expected 35+)"
 
 echo "C. Assets (the ones that went missing last time)"
 for f in 'branding/muxamil-logo\.png' 'branding/muxamil-logo-icon\.png' \
          'favicon\.ico' 'favicon-32\.png' 'icon-192\.png' 'icon-512\.png' \
-         'apple-touch-icon\.png' 'og-image\.png' 'site\.webmanifest' 'robots\.txt'; do
+         'apple-touch-icon\.png' 'og-image\.png' 'logo\.svg' 'manifest\.json' \
+         'site\.webmanifest' 'robots\.txt'; do
   has "public/$f" && ok "present: public/$f" || bad "MISSING ASSET: public/$f"
 done
 
 if [ "$SMOKE" = "--extract-smoke" ]; then
-  echo "D. Extraction smoke test"
+  echo "D. Extraction smoke test (no dependency install or env mutation)"
   TMP="$(mktemp -d /tmp/zip-verify-XXXX)"
-  unzip -q "$ZIP" -d "$TMP" || { bad "extraction failed"; exit 1; }
-  ok "extracted cleanly to $TMP"
-  [ -f "$TMP/scripts/setup.sh" ] && ok "scripts/setup.sh exists" || bad "setup.sh missing after extract"
-  [ -f "$TMP/public/branding/muxamil-logo.png" ] && ok "logo survived extraction" || bad "logo missing after extract"
-  if ( cd "$TMP" && env -i bash --noprofile --norc -c \
-       'command -v bun >/dev/null && echo bun-ok || echo no-bun' ) | grep -q bun-ok; then
-    ( cd "$TMP" && bash scripts/setup.sh > /tmp/zip-verify-setup.log 2>&1 ) \
-      && ok "setup.sh ran green (see /tmp/zip-verify-setup.log)" \
-      || { bad "setup.sh FAILED — inspect /tmp/zip-verify-setup.log"; tail -n 20 /tmp/zip-verify-setup.log; }
-  else
-    echo "  · bun not on the sanitized PATH — running setup.sh with login shell instead"
-    ( cd "$TMP" && bash scripts/setup.sh > /tmp/zip-verify-setup.log 2>&1 ) \
-      && ok "setup.sh ran green (see /tmp/zip-verify-setup.log)" \
-      || { bad "setup.sh FAILED — inspect /tmp/zip-verify-setup.log"; tail -n 20 /tmp/zip-verify-setup.log; }
-  fi
-  [ -f "$TMP/.env" ] && ok ".env created from example (placeholders)" || bad "setup.sh did not create .env"
+  unzip -q "$ZIP" -d "$TMP" || { bad "extraction failed"; rm -rf "$TMP"; exit 1; }
+  ok "archive extracted cleanly"
+  [ -f "$TMP/Muxamil.co-Complete-Source-Code/scripts/setup.sh" ] && ok "setup.sh present after extraction" || bad "setup.sh missing after extraction"
+  [ -f "$TMP/Muxamil.co-Complete-Source-Code/public/branding/muxamil-logo.png" ] && ok "logo survived extraction" || bad "logo missing after extraction"
+  [ -f "$TMP/Muxamil.co-Complete-Source-Code/.env.example" ] && ok ".env.example survived extraction" || bad ".env.example missing after extraction"
   rm -rf "$TMP"
 fi
 

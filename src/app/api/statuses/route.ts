@@ -141,6 +141,8 @@ export async function GET(req: NextRequest) {
       groups: mine ? groups.filter((g) => g.author.id === user!.id) : groups,
       canPublish: !!user && permission.allowed,
       publishingEnabled: settings.publishingEnabled,
+      // Spec §9A: which rule decided the permission (member UI shows why).
+      publishingMode: settings.publishingMode ?? 'individual',
     })
   })
 }

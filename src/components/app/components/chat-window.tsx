@@ -575,7 +575,9 @@ export default function ChatWindow({
   const restoreScrollRef = useRef<number | null>(null)
 
   const onReadRef = useRef(onRead)
-  onReadRef.current = onRead
+  useLayoutEffect(() => {
+    onReadRef.current = onRead
+  }, [onRead])
 
   // Live presence (undefined when no peerId — falls back to recipient.online).
   const onlineIds = usePresenceStore((s) => s.onlineIds)
@@ -588,7 +590,9 @@ export default function ChatWindow({
   const typingStopTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const typingExpireTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const peerIdRef = useRef(peerId)
-  peerIdRef.current = peerId
+  useLayoutEffect(() => {
+    peerIdRef.current = peerId
+  }, [peerId])
 
   const emitTyping = useCallback((isTyping: boolean) => {
     const peer = peerIdRef.current
@@ -855,7 +859,7 @@ export default function ChatWindow({
     const prevHeight = restoreScrollRef.current
     restoreScrollRef.current = null
     const el = scrollRef.current
-    if (el) el.scrollTop = el.scrollHeight - prevHeight
+    if (el) el.scrollTo({ top: el.scrollHeight - prevHeight })
   }, [messages])
 
   const loadOlder = useCallback(async () => {

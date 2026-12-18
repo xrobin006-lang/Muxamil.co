@@ -112,7 +112,7 @@ create table if not exists mux_posts (
 
 -- Post media/CTA attachments. CTA buttons are stored as
 -- file_type='document' + mime_type='cta' (documented workaround for the
--- live CHECK constraint — see 2026-08-30-pending-features.sql).
+-- live CHECK constraint — see docs/sql-reference/2026-08-30-pending-features-reference.sql).
 create table if not exists mux_post_attachments (
   id         uuid primary key default gen_random_uuid(),
   post_id    uuid not null references mux_posts(id) on delete cascade,
@@ -440,7 +440,9 @@ on conflict (id) do nothing;
 
 -- ============================================================================
 -- DONE. Next steps:
---   * Apply supabase/migrations/2026-08-30-pending-features.sql when you
---     want polls / notification preferences / profile banners (documented).
+--   * Apply 2026-11-21-work-guideline-integration.sql if Work Guideline is enabled.
+--   * Apply 2026-12-15-commhub-runtime-requirements.sql for current CommHub
+--     notification preferences, banner persistence/bucket and AI job tables.
+--   * Do NOT apply docs/sql-reference/ files as routine migrations.
 --   * Configure env vars (see .env.example) and create the admin account.
 -- ============================================================================

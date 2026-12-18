@@ -25,7 +25,7 @@
 // for instant feedback and relies on the server-side zod schema (including
 // cross-field rules) as the authority.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   CalendarClock, ExternalLink, Gauge, Info, Loader2, Mail, Megaphone, RotateCcw,
   Save, ShieldCheck, Target, Timer,
@@ -44,6 +44,24 @@ import { STAGGER } from "@/lib/wg/motion";
 import { toast } from "sonner";
 import { cn } from "@/lib/wg/utils";
 import { utcToWallTime, wallTimeToUtcMs } from "@/lib/wg/tz";
+
+
+type FieldProps = {
+  label: string;
+  hint?: string;
+  children: ReactNode;
+  id: string;
+};
+
+function Field({ label, hint, children, id }: FieldProps) {
+  return (
+    <div className="space-y-2">
+      <Label htmlFor={id}>{label}</Label>
+      {children}
+      {hint && <p className="text-xs leading-relaxed text-muted-foreground">{hint}</p>}
+    </div>
+  );
+}
 
 /** Curated IANA timezones offered for the task display + daily reset settings. */
 const TIMEZONE_OPTIONS = [
@@ -216,7 +234,10 @@ export function AdminGmailTask() {
 
   // Guard against accidental loss of unsaved edits (refresh / tab close).
   const dirtyRef = useRef(false);
-  dirtyRef.current = dirty;
+  useEffect(() => {
+    dirtyRef.current = dirty;
+  }, [dirty]);
+
   useEffect(() => {
     const handler = (e: BeforeUnloadEvent) => {
       if (dirtyRef.current) {
@@ -324,14 +345,6 @@ export function AdminGmailTask() {
       setSaving(false);
     }
   };
-
-  const Field = ({ label, hint, children, id }: { label: string; hint?: string; children: React.ReactNode; id: string }) => (
-    <div className="space-y-2">
-      <Label htmlFor={id}>{label}</Label>
-      {children}
-      {hint && <p className="text-xs leading-relaxed text-muted-foreground">{hint}</p>}
-    </div>
-  );
 
   // The curated timezone list + any stored custom zones (never hide the
   // active configuration from the editor).

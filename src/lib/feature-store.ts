@@ -7,7 +7,7 @@ import { supabase, nowIso } from '@/lib/supabase'
  * actor_id uuid, notes text, created_at timestamptz).
  *
  * Why: the platform's live Supabase project cannot receive DDL from the app
- * (no DB password — see supabase/migrations/2026-08-30-pending-features.sql
+ * (no DB password — see docs/RELEASE-READINESS.md
  * header). The established convention (src/lib/compat-store.ts) is to store
  * new feature structures as `mux:`-prefixed rows in settings_versions. The
  * Status system and the Learning Hub follow exactly that model, so the
@@ -24,7 +24,7 @@ import { supabase, nowIso } from '@/lib/supabase'
  *   mux:wf_settings              → Learning Hub single-row settings
  *
  * A reference SQL migration with equivalent native tables ships in
- * supabase/migrations/2026-12-10-status-learninghub-pwa.sql for the day DB
+ * docs/sql-reference/2026-12-10-status-learninghub-pwa-reference.sql for the day DB
  * access exists; if it is ever applied these rows remain the source of truth.
  */
 

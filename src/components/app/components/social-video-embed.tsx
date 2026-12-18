@@ -25,6 +25,7 @@ const YT_ID_RE = /^[A-Za-z0-9_-]{11}$/
 export function SocialVideoEmbed({ video, className }: { video: SocialVideoEmbedDTO; className?: string }) {
   const [loaded, setLoaded] = useState(false)
   const [failed, setFailed] = useState(false)
+  const [failedThumbnailUrl, setFailedThumbnailUrl] = useState<string | null>(null)
 
   // Derive a thumbnail when the admin didn't pick a custom banner.
   const thumb =
@@ -64,16 +65,16 @@ export function SocialVideoEmbed({ video, className }: { video: SocialVideoEmbed
         )}
         aria-label={`Play video on ${SOCIAL_VIDEO_LABELS[video.provider]}`}
       >
-        {thumb ? (
-           
+        {thumb && failedThumbnailUrl !== thumb ? (
           <img
             src={thumb}
             alt=""
             className="h-full w-full object-cover opacity-85 transition group-hover:opacity-100"
             loading="lazy"
+            onError={() => setFailedThumbnailUrl(thumb)}
           />
         ) : (
-          <span className="absolute inset-0 bg-gradient-to-br from-neutral-900 to-black" />
+          <span className="absolute inset-0 bg-gradient-to-br from-violet-950 via-neutral-950 to-black" aria-hidden="true" />
         )}
         <span className="absolute inset-0 flex items-center justify-center">
           <span className="flex h-14 w-14 items-center justify-center rounded-full bg-white/95 text-neutral-900 shadow-xl transition-transform group-hover:scale-110">
@@ -88,12 +89,12 @@ export function SocialVideoEmbed({ video, className }: { video: SocialVideoEmbed
   }
 
   return (
-    <div className={cn('relative aspect-video w-full overflow-hidden rounded-xl bg-black', className)}>
+    <div className={cn('relative isolate aspect-video w-full min-w-0 overflow-hidden rounded-xl bg-black', className)}>
       <iframe
         key={video.videoId}
         src={video.embedUrl}
         title={`Video on ${SOCIAL_VIDEO_LABELS[video.provider]}`}
-        className="h-full w-full"
+        className="absolute inset-0 block h-full w-full border-0"
         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
         allowFullScreen
         referrerPolicy="strict-origin-when-cross-origin"

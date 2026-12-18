@@ -81,6 +81,8 @@ export default function ProjectView({ projectSlug }: { projectSlug: string }) {
   const [bannerLoaded, setBannerLoaded] = useState(false)
   /** YouTube facade → iframe swap (nothing heavy loads until the user clicks). */
   const [videoPlaying, setVideoPlaying] = useState(false)
+  /** A deleted/private YouTube poster must not leave a broken-image icon. */
+  const [failedVideoPoster, setFailedVideoPoster] = useState<string | null>(null)
 
   const videoSectionRef = useRef<HTMLElement | null>(null)
 
@@ -93,6 +95,7 @@ export default function ProjectView({ projectSlug }: { projectSlug: string }) {
     setFailed(false)
     setNotFound(false)
     setVideoPlaying(false)
+    setFailedVideoPoster(null)
     try {
       const data = await apiGet<ProjectResponse>(
         `/api/projects/${encodeURIComponent(projectSlug)}`,
@@ -356,13 +359,16 @@ export default function ProjectView({ projectSlug }: { projectSlug: string }) {
           {yt ? (
             <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
               {videoPlaying ? (
-                <iframe
-                  src={`https://www.youtube-nocookie.com/embed/${yt}?autoplay=1&rel=0`}
-                  title={`${project.name} video`}
-                  className="aspect-video w-full"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                  allowFullScreen
-                />
+                <div className="relative isolate aspect-video w-full min-w-0 overflow-hidden">
+                  <iframe
+                    src={`https://www.youtube-nocookie.com/embed/${yt}?autoplay=1&rel=0`}
+                    title={`${project.name} video`}
+                    className="absolute inset-0 block h-full w-full border-0"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                    allowFullScreen
+                    referrerPolicy="strict-origin-when-cross-origin"
+                  />
+                </div>
               ) : (
                 <button
                   type="button"
@@ -370,12 +376,17 @@ export default function ProjectView({ projectSlug }: { projectSlug: string }) {
                   aria-label={`Play the ${project.name} video`}
                   className="group relative block aspect-video w-full bg-black/90"
                 >
-                  <img
-                    src={`https://i.ytimg.com/vi/${yt}/hqdefault.jpg`}
-                    alt=""
-                    loading="lazy"
-                    className="h-full w-full object-cover opacity-90 transition-opacity group-hover:opacity-100"
-                  />
+                  {failedVideoPoster !== yt ? (
+                    <img
+                      src={`https://i.ytimg.com/vi/${yt}/hqdefault.jpg`}
+                      alt=""
+                      loading="lazy"
+                      className="h-full w-full object-cover opacity-90 transition-opacity group-hover:opacity-100"
+                      onError={() => setFailedVideoPoster(yt)}
+                    />
+                  ) : (
+                    <span className="absolute inset-0 bg-gradient-to-br from-violet-950 via-slate-950 to-fuchsia-950" aria-hidden="true" />
+                  )}
                   <span
                     className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-black/20"
                     aria-hidden="true"

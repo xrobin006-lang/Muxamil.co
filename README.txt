@@ -1,3 +1,5 @@
+CURRENT GUIDE: use README.md and docs/RELEASE-READINESS.md. This text file is a legacy copy and may not reflect the consolidated repair candidate.
+
 MUXAMIL.CO — GMAIL / GIFT-CARD WORKFLOW SEPARATION FIX
 
 Purpose

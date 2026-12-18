@@ -140,7 +140,7 @@ export async function PATCH(req: NextRequest) {
     if (!admin) return errors.forbidden()
 
     type PatchBody = {
-      settings?: { publishingEnabled?: boolean }
+      settings?: { publishingEnabled?: boolean; publishingMode?: 'disabled' | 'individual' | 'all-members' }
       grant?: { userId: string; granted: boolean }
       extend?: { id: string; hours: number }
       restore?: { id: string }
@@ -151,9 +151,18 @@ export async function PATCH(req: NextRequest) {
 
     if (body.settings && typeof body.settings === 'object') {
       const current = await getStatusSettings()
+      // publishingMode (spec §9A) supersedes the legacy boolean; both are
+      // accepted so existing writers keep working. An explicit mode write is
+      // persisted as-is; a legacy-only write derives the mode from the boolean
+      // (true → 'individual', false → 'disabled') — identical previous rule.
+      const mode = body.settings.publishingMode
+      const validMode: 'disabled' | 'individual' | 'all-members' | undefined =
+        mode === 'disabled' || mode === 'individual' || mode === 'all-members' ? mode : undefined
+      const enabled =
+        typeof body.settings.publishingEnabled === 'boolean' ? body.settings.publishingEnabled : current.publishingEnabled
       const next = {
-        publishingEnabled:
-          typeof body.settings.publishingEnabled === 'boolean' ? body.settings.publishingEnabled : current.publishingEnabled,
+        publishingEnabled: enabled,
+        publishingMode: validMode ?? (enabled ? 'individual' : 'disabled'),
       }
       await setStatusSettings(next)
       return ok({ settings: next })

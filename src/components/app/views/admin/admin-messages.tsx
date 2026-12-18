@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Ban, MessagesSquare, RefreshCw, Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -48,9 +48,12 @@ export default function AdminMessages({
 
   // Mirrors for socket handlers (they always read the latest values).
   const conversationsRef = useRef(conversations)
-  conversationsRef.current = conversations
   const selectedIdRef = useRef(selectedId)
-  selectedIdRef.current = selectedId
+
+  useLayoutEffect(() => {
+    conversationsRef.current = conversations
+    selectedIdRef.current = selectedId
+  }, [conversations, selectedId])
 
   // Typing indicators on the inbox rows — auto-expire after 4s of silence.
   const typingTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({})

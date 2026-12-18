@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   Archive,
   ArchiveRestore,
@@ -106,9 +106,12 @@ export default function DmView({ initialConversationId }: { initialConversationI
 
   // Mirrors for socket handlers (they always read the latest values).
   const conversationsRef = useRef(conversations)
-  conversationsRef.current = conversations
   const selectedIdRef = useRef(selectedId)
-  selectedIdRef.current = selectedId
+
+  useLayoutEffect(() => {
+    conversationsRef.current = conversations
+    selectedIdRef.current = selectedId
+  }, [conversations, selectedId])
 
   const loadList = useCallback(async (silent = false) => {
     if (!silent) setListLoading(true)

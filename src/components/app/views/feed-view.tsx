@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import {
   Newspaper,
@@ -138,7 +138,10 @@ export default function FeedView() {
   const loadSeqRef = useRef(0)
   /** Mirror of `posts` for stable id-dedup checks inside socket handlers. */
   const postsRef = useRef<PostDTO[]>([])
-  postsRef.current = posts
+
+  useLayoutEffect(() => {
+    postsRef.current = posts
+  }, [posts])
 
   const bottomRef = useRef<HTMLDivElement>(null)
 
@@ -552,15 +555,23 @@ export default function FeedView() {
             ))}
           </div>
         </div>
-        {/* Date-wise archive (PKT calendar) — spec Part 7 */}
+        {/* Date-wise archive (PKT calendar) — spec Part 7.
+            SPEC §4.4 STRICT PLACEMENT (unchanged): Learning Hub card and the
+            install card both live ABOVE the date filter and the posts —
+            1 Header, 2 Status+Feed controls, 3 Learning Hub, 4 Install card,
+            5 Date filters, 6 Community posts. */}
+        <div className="space-y-5">
+          {/* 3 — Premium Muxamil Learning Hub (the ONE homepage entry card) */}
+          <WebsiteFeaturesCard />
+
+          {/* 4 — Premium Install Muxamil.co card (immediately below the Hub) */}
+          <InstallAppCard compact />
+        </div>
+        {/* 5 — Date-wise archive filter (PKT) */}
         <PostsDateFilter value={dateFilter} onChange={setDateFilter} />
       </section>
 
-      {/* Website Features — the ONE homepage entry card (spec §5.2) */}
-      <WebsiteFeaturesCard />
-
-      {/* Install Muxamil App — compact, unobtrusive (spec §6.3) */}
-      <InstallAppCard compact />
+      {/* 6 — Pinned rail + posts (existing functionality untouched) */}
 
       {/* Pinned rail — only when no filters are active */}
       {!filtersActive && pinned.length > 0 && !loading && !failed && (

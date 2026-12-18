@@ -38,9 +38,9 @@ sidecar channel.
 | `GET/PATCH/DELETE /api/posts/[id]` | M/A | read / edit / delete (owner or admin) |
 | `POST /api/posts/[id]/like` | M | like toggle |
 | `POST /api/posts/[id]/view` | M | view count (deduped, 60/min) |
-| `GET/POST /api/posts/[id]/comments` | M | list / add comment (mentions, 10/min) |
-| `GET/PUT/DELETE /api/comments/[id]` | M/A | read / edit / delete |
-| `POST /api/comments/[id]/like` | M | comment like toggle |
+| `GET/POST /api/posts/[id]/comments` | M | retired member comments API; both methods return 403 |
+| `PATCH/DELETE /api/comments/[id]` | M | retired member edit/delete API; returns 403 |
+| `POST /api/comments/[id]/like` | M | retired member comment-like API; returns 403 |
 | `GET /api/bookmarks` · `POST /api/posts/[id]/bookmark` | M | Saved posts |
 | `GET /api/categories` | — | category list |
 | `GET /api/community` · `GET/POST /api/community-posts` | M | communities / member posts (approval flow) |
@@ -93,7 +93,7 @@ sidecar channel.
 | Dashboard | `GET stats` · `GET analytics` |
 | Members | `GET/POST users` · `PATCH/DELETE users/[id]` (verify/block/role) |
 | Posts | `GET/POST posts` · `PATCH/DELETE posts/[id]` (pin, counters, publish) |
-| Comments | `GET comments` · `PATCH/DELETE comments/[id]` |
+| Legacy comment moderation | Admin `GET /api/admin/comments` and `PATCH/DELETE /api/admin/comments/[id]` manage historical rows; member comment APIs return 403 |
 | Communities | `GET communities` · `PATCH/DELETE community-posts/[id]` |
 | Approvals | `GET/PATCH approvals` (community post queue) |
 | Categories | `GET/POST categories` · `PATCH/DELETE categories/[id]` · `PUT categories/[id]/banner` |
