@@ -7,6 +7,24 @@ import { getActiveUser, type AppUser } from "@/lib/auth";
 import { db } from "@/lib/wg/db";
 import type { User } from "@/generated/wg-prisma";
 
+function isUniqueConflict(error: unknown): boolean {
+  return Boolean(error && typeof error === "object" && "code" in error && (error as { code?: string }).code === "P2002");
+}
+
+async function syncLinkedUser(existing: User, auth: AppUser, email: string, name: string): Promise<User | null> {
+  if (existing.supabaseUserId && existing.supabaseUserId !== auth.id) return null;
+  const data: { email?: string; name?: string; supabaseUserId?: string; emailVerifiedAt?: Date } = {};
+  if (existing.email !== email) data.email = email;
+  if (existing.name !== name) data.name = name;
+  if (!existing.supabaseUserId) data.supabaseUserId = auth.id;
+  if (!existing.emailVerifiedAt) data.emailVerifiedAt = new Date();
+  // Most authenticated requests are read-only. Avoid updating updatedAt (and
+  // creating DB write pressure) when the shared identity has not changed.
+  return Object.keys(data).length
+    ? db.user.update({ where: { id: existing.id }, data })
+    : existing;
+}
+
 export async function ensureLocalUser(auth: AppUser): Promise<User | null> {
   const email = (auth.email || "").trim().toLowerCase();
   if (!auth.id || !email || auth.isBlocked) return null;
@@ -14,39 +32,36 @@ export async function ensureLocalUser(auth: AppUser): Promise<User | null> {
   const name = (auth.fullName || email.split("@")[0]).trim().slice(0, 80);
 
   const byAuthId = await db.user.findUnique({ where: { supabaseUserId: auth.id } });
-  if (byAuthId) {
-    // A Work Guideline role is an independent authorization decision. Only
-    // initialize it when the wg_users row is first created; never overwrite
-    // later admin/user changes from the user's Muxamil-wide role.
-    return db.user.update({
-      where: { id: byAuthId.id },
-      data: { email, name, emailVerifiedAt: byAuthId.emailVerifiedAt ?? new Date() },
-    });
-  }
+  if (byAuthId) return syncLinkedUser(byAuthId, auth, email, name);
 
   const byEmail = await db.user.findUnique({ where: { email } });
-  if (byEmail) {
-    if (byEmail.supabaseUserId && byEmail.supabaseUserId !== auth.id) return null;
-    // Imported/previously provisioned WG rows keep their own role. Linking a
-    // Muxamil identity must not silently promote or demote that local account.
-    return db.user.update({
-      where: { id: byEmail.id },
-      data: { supabaseUserId: auth.id, name, emailVerifiedAt: byEmail.emailVerifiedAt ?? new Date() },
-    });
-  }
+  if (byEmail) return syncLinkedUser(byEmail, auth, email, name);
 
-  return db.user.create({
-    data: { email, name, role, supabaseUserId: auth.id, isRestricted: false, emailVerifiedAt: new Date() },
-  });
+  try {
+    // A Work Hub admin role is initialized only for a new row. Existing roles
+    // remain independent and are never overwritten by a Muxamil role change.
+    return await db.user.create({
+      data: { email, name, role, supabaseUserId: auth.id, isRestricted: false, emailVerifiedAt: new Date() },
+    });
+  } catch (error) {
+    // Two first-time requests can race to provision the same identity. Resolve
+    // the unique-key winner instead of intermittently reporting sign-out.
+    if (!isUniqueConflict(error)) throw error;
+    const linked = await db.user.findUnique({ where: { supabaseUserId: auth.id } });
+    if (linked) return syncLinkedUser(linked, auth, email, name);
+    const sameEmail = await db.user.findUnique({ where: { email } });
+    if (sameEmail) return syncLinkedUser(sameEmail, auth, email, name);
+    throw error;
+  }
 }
 
 export async function getSessionUser(): Promise<User | null> {
   const auth = await getActiveUser();
   if (!auth) return null;
-  try { return await ensureLocalUser(auth); } catch (error) {
-    console.error("[work-guideline] unable to provision local identity:", error);
-    return null;
-  }
+  // IMPORTANT: Do not catch database/network errors here and return null.
+  // That converted infrastructure failures into false "Authentication
+  // required" responses and redirected valid members to sign-in.
+  return ensureLocalUser(auth);
 }
 
 export function isInlineResetMode(): boolean {

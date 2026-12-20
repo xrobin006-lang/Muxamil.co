@@ -2,6 +2,39 @@
 
 All notable changes to the platform. Dates are UTC.
 
+## [Unreleased] — 2026-12-20 — Member/admin push delivery repair
+
+- Push subscriptions are now account-scoped: a shared browser endpoint can be registered for both an administrator and a member without one account overwriting the other.
+- Legacy endpoint rows are migrated only to the account that already owns them; unsubscribe removes only that account's association and retains the browser endpoint while another account still uses it.
+- Work Hub notification delivery repairs legacy member/admin identity links against the normalized Muxamil account email when a linked Supabase id is missing.
+- Added authenticated `POST /api/push/test` and a **Send test alert** control so member and admin accounts can independently verify provider acceptance.
+- Added explicit per-account opt-out state so refresh/onboarding cannot silently re-register a device after that account turns alerts off.
+- Provider acceptance is reported separately from confirmed device display.
+- No new database schema migration is required.
+- Validation: 11 edited TypeScript/TSX files passed TypeScript syntax transpilation; service-worker JS passed `node --check`. Full typecheck/build and physical-device delivery remain unverified because dependency installation timed out in this environment.
+
+## [Unreleased] — 2026-12-20 — Notification coverage and one-tap device onboarding
+
+- Added an authenticated one-tap important-alert onboarding banner to the main
+  Muxamil app and Work Hub. The native browser permission request is made only
+  from the user's explicit button click; already-granted subscriptions are
+  silently re-synced to the signed-in account. Dismissal is scoped per account.
+- Expanded Work Hub Web Push to cover initial card/Gmail submission receipt,
+  payout details saved, administrator-ready submissions, review outcomes,
+  support replies, account decisions and payment events. A new submission and
+  the later transition to ready-for-review are distinct events.
+- Ensured direct messages and administrator replies remain important alerts
+  even when optional social notification preferences are disabled. Added push
+  coverage for account/security decisions and direct AI replies.
+- Improved notification presentation for Work Hub receipt, Gmail-review,
+  amount-adjustment, account and payment event types.
+- Kept routine posts, videos, statuses, likes and follows out of device push.
+  Full source-level coverage and deployment requirements are documented in
+  `docs/NOTIFICATION-COVERAGE-AUDIT.md`.
+- Validation: edited TypeScript/TSX files pass syntax transpilation and the
+  service-worker script passes Node syntax validation. A complete production
+  build and physical-device delivery test remain unverified in this environment.
+
 ## [Unreleased] — 2026-12-17 — Mobile video player sizing repair
 
 - Fixed the Learning Hub / Watch Guide YouTube IFrame API player sizing. The

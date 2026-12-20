@@ -52,6 +52,7 @@ interface AppContextValue {
   settings: PublicSettings | null;
   platform: MuxamilPlatformIdentity;
   loadingAuth: boolean;
+  authError: string | null;
   refreshUser: () => Promise<void>;
   refreshSettings: () => Promise<void>;
   logout: () => Promise<void>;
@@ -70,14 +71,43 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     footerText: null,
   });
   const [loadingAuth, setLoadingAuth] = useState(true);
+  const [authError, setAuthError] = useState<string | null>(null);
 
   const refreshUser = useCallback(async () => {
+    const delays = [250, 650];
+    let lastError: unknown = null;
     try {
-      const data = await api<{ user: PublicUser | null; unreadNotifications: number }>("/api/auth/me");
-      setUser(data.user);
-      setUnread(data.unreadNotifications);
-    } catch {
-      setUser(null);
+      for (let attempt = 0; attempt <= delays.length; attempt += 1) {
+        try {
+          const data = await api<{ user: PublicUser | null; unreadNotifications: number }>("/api/auth/me");
+          setUser(data.user);
+          setUnread(data.unreadNotifications);
+          setAuthError(null);
+          return;
+        } catch (error) {
+          lastError = error;
+          const status = error && typeof error === "object" && "status" in error
+            ? Number((error as { status?: unknown }).status)
+            : 0;
+          // Retry network/5xx failures briefly. A real 401 is the only failure
+          // that should be interpreted as a signed-out session.
+          if (status === 401) {
+            setUser(null);
+            setAuthError(null);
+            return;
+          }
+          if (attempt < delays.length && (status === 0 || status >= 500)) {
+            await new Promise((resolve) => setTimeout(resolve, delays[attempt]));
+            continue;
+          }
+          break;
+        }
+      }
+
+      const message = lastError instanceof Error ? lastError.message : "Could not verify your Muxamil session.";
+      console.warn("[work-guideline] session check unavailable; preserving the current session state:", message);
+      setAuthError("We could not verify your session because the server is temporarily unavailable. Your account has not been signed out. Please try again.");
+      // Do not setUser(null): a 500/503/network failure is not proof of logout.
     } finally {
       setLoadingAuth(false);
     }
@@ -137,10 +167,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     await api("/api/auth/logout", { method: "POST" }).catch(() => undefined);
     setUser(null);
     setUnread(0);
+    setAuthError(null);
   }, []);
 
   return (
-    <AppContext.Provider value={{ user, unread, settings, platform, loadingAuth, refreshUser, refreshSettings, logout }}>
+    <AppContext.Provider value={{ user, unread, settings, platform, loadingAuth, authError, refreshUser, refreshSettings, logout }}>
       {children}
     </AppContext.Provider>
   );

@@ -30,6 +30,17 @@ export function fail(message: string, status = 400, extra?: Record<string, unkno
 }
 
 /** Wraps a handler so ApiErrors (and Supabase errors) become clean JSON responses. */
+function databaseErrorCode(err: unknown): string | null {
+  if (!err || typeof err !== "object" || !("code" in err)) return null;
+  const code = (err as { code?: unknown }).code;
+  return typeof code === "string" ? code : null;
+}
+
+function databaseErrorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err ?? "");
+}
+
+/** Return clear, safe diagnostics without exposing connection strings/query data. */
 export async function handle(fn: () => Promise<NextResponse>): Promise<NextResponse> {
   try {
     return await fn();
@@ -39,8 +50,39 @@ export async function handle(fn: () => Promise<NextResponse>): Promise<NextRespo
       const status = err.status >= 400 && err.status < 600 ? err.status : 502;
       return fail(err.message, status);
     }
-    console.error("[api] unhandled error:", err);
-    return fail("Internal server error. Please try again.", 500);
+
+    const code = databaseErrorCode(err);
+    const message = databaseErrorMessage(err);
+    if (/WORK_GUIDELINE_DATABASE_URL|Environment variable not found/i.test(message)) {
+      console.error("[work-guideline] database configuration is missing or invalid:", message);
+      return fail(
+        "Work Hub database connection is not configured correctly. Please contact the site administrator.",
+        503,
+        { code: "WORK_HUB_DATABASE_CONFIG" },
+      );
+    }
+    if (code === "P2021" || code === "P2022") {
+      console.error("[work-guideline] database schema mismatch:", code, message);
+      return fail(
+        "The Work Hub database schema is incomplete or outdated. The administrator must apply the supplied Work Hub migration.",
+        503,
+        { code: "WORK_HUB_SCHEMA_MISMATCH" },
+      );
+    }
+    if (
+      ["P1001", "P1002", "P1008", "P1017", "P2024", "P2028", "P2034"].includes(code ?? "") ||
+      /ECONNRESET|ECONNREFUSED|ETIMEDOUT|EHOSTUNREACH|socket hang up|connection terminated|timed out fetching a new connection|fetch failed|network request failed|failed to fetch|temporary failure in name resolution/i.test(message)
+    ) {
+      console.warn("[work-guideline] temporary database connection problem:", code ?? "network", message);
+      return NextResponse.json(
+        { error: "Work Hub is temporarily reconnecting to its database. Your account has not been signed out. Please retry.", code: "WORK_HUB_DATABASE_TEMPORARY" },
+        { status: 503, headers: { "Retry-After": "3", "Cache-Control": "no-store" } },
+      );
+    }
+
+    const reference = crypto.randomUUID().slice(0, 8);
+    console.error(`[work-guideline-api:${reference}] unhandled error:`, err);
+    return fail(`Internal server error. Please try again. Reference: ${reference}.`, 500);
   }
 }
 

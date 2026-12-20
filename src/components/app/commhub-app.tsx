@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { apiGet, apiJson } from '@/lib/api-client'
+import { apiGet, apiJson, ApiError } from '@/lib/api-client'
 import { useAppStore, defaultViewFor } from '@/stores/app-store'
 import { useRealtime } from '@/hooks/use-realtime'
 import { useServiceWorker } from '@/hooks/use-service-worker'
@@ -59,6 +59,7 @@ export default function CommHubApp() {
   const reset = useAppStore((s) => s.reset)
   /** Maintenance-mode flag from the session bootstrap (admins bypass it). */
   const [maintenance, setMaintenance] = useState(false)
+  const [bootstrapError, setBootstrapError] = useState(false)
   /** Unauthenticated flow: landing page → focused auth step. */
   const [authOpen, setAuthOpen] = useState(false)
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login')
@@ -99,8 +100,12 @@ export default function CommHubApp() {
           setAuthMode(authLaunch.mode)
           setAuthOpen(true)
         }
-      } catch {
-        if (!cancelled) setUser(null)
+      } catch (error) {
+        if (!cancelled) {
+          // A network/5xx failure while checking the session is not proof that
+          // the person has signed out. Keep the landing/auth state distinct.
+          setBootstrapError(!(error instanceof ApiError && error.status === 401))
+        }
       } finally {
         if (!cancelled) setSessionLoading(false)
       }
@@ -142,9 +147,26 @@ export default function CommHubApp() {
       navigate({ name: 'website-features-video', slug: tutorialSlug })
       return
     }
-    if (params.get('view') === 'website-features') {
-      navigate({ name: 'website-features' })
-    }
+
+    // Web Push notifications carry a small, allow-listed view key instead of
+    // arbitrary client routes. Resolve it only after the shared Muxamil
+    // session has loaded, and never send a member to an admin-only screen.
+    const targetView = params.get('view')
+    const conversationId = params.get('conversationId')?.slice(0, 120) ?? ''
+    const orderId = params.get('orderId')?.slice(0, 120) ?? ''
+    const messageUserId = params.get('userId') ?? ''
+    const safeMessageUserId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(messageUserId) ? messageUserId : ''
+    if (targetView === 'website-features') navigate({ name: 'website-features' })
+    else if (targetView === 'notifications') navigate({ name: 'notifications' })
+    else if (targetView === 'chat') navigate({ name: 'chat' })
+    else if (targetView === 'dm') navigate({ name: 'dm', ...(conversationId ? { conversationId } : {}) })
+    else if (targetView === 'my-community') navigate({ name: 'my-community' })
+    else if (targetView === 'my-orders') navigate({ name: 'my-orders' })
+    else if (targetView === 'checkout' && orderId) navigate({ name: 'checkout', orderId })
+    else if (user.role === 'admin' && targetView === 'admin-messages') navigate({ name: 'admin-messages', ...(safeMessageUserId ? { userId: safeMessageUserId } : {}) })
+    else if (user.role === 'admin' && targetView === 'admin-approvals') navigate({ name: 'admin-approvals' })
+    else if (user.role === 'admin' && targetView === 'admin-store-orders') navigate({ name: 'admin-store', section: 'orders' })
+    else if (user.role === 'admin' && targetView === 'admin-moderation') navigate({ name: 'admin-moderation' })
   }, [user, navigate])
 
   // Any in-app navigation closes the shared-post dialog (the user moved on).
@@ -179,6 +201,20 @@ export default function CommHubApp() {
   }
 
   if (sessionLoading) return <BootSplash />
+
+  // Session bootstrap outages should not be presented as a sign-out.
+  if (!user && !authOpen && bootstrapError) {
+    return (
+      <main className="flex min-h-[70vh] items-center justify-center px-4 py-12">
+        <section className="w-full max-w-md rounded-2xl border bg-card p-6 text-center shadow-sm sm:p-8">
+          <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-destructive/10 text-destructive">!</div>
+          <h1 className="mt-4 text-xl font-bold">Unable to verify your session</h1>
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">The server is temporarily unavailable. Your account has not been signed out. Please retry when the connection is restored.</p>
+          <button type="button" onClick={() => window.location.reload()} className="mt-5 inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground">Try again</button>
+        </section>
+      </main>
+    )
+  }
 
   // Logged out: show the landing page first; CTAs open the focused auth step.
   if (!user && !authOpen) {

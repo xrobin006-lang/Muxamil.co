@@ -46,7 +46,11 @@ export async function verifySessionToken(token: string): Promise<SessionClaims |
     // without it as invalid so the password-rotation check stays sound.
     if (typeof payload.iat !== 'number') return null
     return { uid: payload.uid, iat: payload.iat }
-  } catch {
+  } catch (error) {
+    // A bad/expired JWT is an unauthenticated session; missing or invalid
+    // signing configuration is a server outage and must not masquerade as a
+    // signed-out user.
+    if (error instanceof Error && error.message.startsWith('[config]')) throw error
     return null
   }
 }

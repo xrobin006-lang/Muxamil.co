@@ -57,7 +57,7 @@ export async function sweepOverdue(): Promise<{ swept: number; throttled: boolea
       "OVERDUE",
       "Review overdue",
       `Submission ${s.referenceId} (${identity}, ${s.user.name}) passed its ${target} UTC verification target and still needs action.`,
-      `#/admin/submissions`,
+      `#/admin/submissions?status=OVERDUE`,
     );
   }
 

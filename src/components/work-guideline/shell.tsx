@@ -16,6 +16,7 @@ import { Badge } from "@/components/wg-ui/badge";
 import { useApp } from "@/components/work-guideline/provider";
 import { navigate, useRoute } from "@/components/work-guideline/router";
 import { cn } from "@/lib/wg/utils";
+import { PushNotificationOnboarding } from "@/components/shared/push-notification-onboarding";
 
 function NavLink({ to, children, exact }: { to: string; children: React.ReactNode; exact?: boolean }) {
   const { path } = useRoute();
@@ -303,6 +304,13 @@ function Footer() {
   );
 }
 
+function WorkHubPushPrompt() {
+  const { user } = useApp();
+  const { path } = useRoute();
+  if (!user || path === "/notifications" || path.startsWith("/notifications/")) return null;
+  return <PushNotificationOnboarding accountKey={user.email.toLowerCase()} className="mx-auto w-full max-w-7xl px-4 pt-4 sm:px-6" />;
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col">
@@ -313,6 +321,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         Skip to content
       </a>
       <Header />
+      <WorkHubPushPrompt />
       <main id="main" className="flex-1">
         <div className="mx-auto w-full max-w-7xl px-4 pb-16 pt-8 sm:px-6">{children}</div>
       </main>

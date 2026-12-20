@@ -76,6 +76,7 @@ import { UserAvatar } from './components/user-avatar'
 import { VerifiedBadge } from './components/verified-badge'
 import { AdminSearch, useAdminSearchShortcut } from './components/admin-search'
 import { StoreMobileNav } from './components/store/store-chrome'
+import { PushNotificationOnboarding } from '@/components/shared/push-notification-onboarding'
 import type { PublicSettings } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
@@ -788,6 +789,7 @@ export default function AppShell({ onLogout }: { onLogout: () => void }) {
                 : 'mx-auto w-full max-w-4xl flex-1 px-3 pb-28 pt-5 sm:px-4 lg:pb-10'
           }
         >
+          {view.name !== 'notifications' && <PushNotificationOnboarding accountKey={user.email.toLowerCase()} className="mb-4" />}
           <CurrentView />
         </main>
 

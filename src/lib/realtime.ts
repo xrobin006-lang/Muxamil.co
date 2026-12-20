@@ -49,16 +49,17 @@ const PREFS_DEFAULT: NotificationPrefsDTO = {
 function prefForType(type: string): keyof NotificationPrefsDTO | null {
   switch (type) {
     case 'new_post':
-    case 'community_post':
       return 'newPosts'
     case 'like':
     case 'reaction':
       return 'likes'
     case 'mention':
       return 'mentions'
+    // Direct conversations and administrator replies are actionable. Do not
+    // silently suppress these because a user disabled optional social alerts.
     case 'message':
     case 'admin_reply':
-      return 'messages'
+      return null
     default:
       return null // security / welcome / block / unverification / AI / community outcomes… always sent
   }
@@ -112,21 +113,54 @@ function notifOut(data: {
   }
 }
 
-/** Deep link opened when a notification is tapped (post / conversation). */
-function deepLinkFor(type: string, entityId: string | null): string {
+/**
+ * Phone push is reserved for things a person is waiting on: a question/message,
+ * a moderation/payment decision, or an order/report needing admin action.
+ * Engagement and publishing notifications remain in the in-app bell only.
+ */
+const IMPORTANT_PUSH_TYPES = new Set([
+  'message', 'dm', 'admin_reply', 'admin_message', 'user_message',
+  'community_post', 'community_approved', 'community_rejected',
+  'store-order', 'store-payment', 'store-payment-approved', 'store-payment-rejected',
+  'report', 'store-report',
+  // Account/security decisions made by administrators must reach the member.
+  'verification', 'unverification', 'block', 'unblock', 'restriction', 'security',
+  // A direct AI answer to a member's question is a response, not a broadcast.
+  'ai_reply',
+])
+
+/** Same-origin destination opened when a system notification is tapped. */
+function deepLinkFor(type: string, entityId: string | null, recipientRole: 'admin' | 'user', actorId?: string): string {
+  const id = entityId ? encodeURIComponent(entityId) : ''
   switch (type) {
-    case 'new_post':
-    case 'community_post':
-      return entityId ? `/?post=${entityId}` : '/'
     case 'message':
     case 'admin_reply':
-      return entityId ? `/?chat=${entityId}` : '/?chat=1'
-    case 'new_tutorial':
-      // Learning Hub: deep-link into the tutorial watch view (the app-shell
-      // handles the ?tutorial= param on load).
-      return entityId ? `/?tutorial=${entityId}` : '/?view=website-features'
+    case 'admin_message':
+    case 'user_message':
+      return recipientRole === 'admin'
+        ? (actorId ? `/?view=admin-messages&userId=${encodeURIComponent(actorId)}` : '/?view=admin-messages')
+        : '/?view=chat'
+    case 'dm':
+      return recipientRole === 'admin'
+        ? (actorId ? `/?view=admin-messages&userId=${encodeURIComponent(actorId)}` : '/?view=admin-messages')
+        : (id ? `/?view=dm&conversationId=${id}` : '/?view=notifications')
+    case 'community_post':
+      return recipientRole === 'admin' ? '/?view=admin-approvals' : '/?view=notifications'
+    case 'community_approved':
+    case 'community_rejected':
+      return '/?view=my-community'
+    case 'store-order':
+      return recipientRole === 'admin' ? '/?view=admin-store-orders' : '/?view=my-orders'
+    case 'store-payment':
+      return recipientRole === 'admin' ? '/?view=admin-store-orders' : '/?view=notifications'
+    case 'store-payment-approved':
+    case 'store-payment-rejected':
+      return recipientRole === 'user' && id ? `/?view=checkout&orderId=${id}` : '/?view=notifications'
+    case 'report':
+    case 'store-report':
+      return recipientRole === 'admin' ? '/?view=admin-moderation' : '/?view=notifications'
     default:
-      return entityId ? `/?post=${entityId}` : '/'
+      return '/?view=notifications'
   }
 }
 
@@ -137,6 +171,8 @@ export async function notifyUser(opts: {
   relatedId?: string
   entitySlug?: string
   actorId?: string
+  /** Set by notifyAdmins; normal member notifications default to user. */
+  recipientRole?: 'admin' | 'user'
 }): Promise<NotificationDTO | null> {
   // Respect the recipient's preferences before writing anything.
   const pref = prefForType(opts.type)
@@ -169,13 +205,16 @@ export async function notifyUser(opts: {
 
   // Realtime for open tabs…
   emitRealtime({ event: 'notification:new', room: `user:${opts.userId}`, payload: dto }).catch(() => {})
-  // …and Web Push for closed ones. Fire-and-forget by design.
-  sendPushToUser(opts.userId, {
-    title: 'Muxamil.co',
-    body: dto.message,
-    url: deepLinkFor(dto.type, dto.relatedId),
-    tag: dto.id,
-  }).catch(() => {})
+  // System push is awaited (but remains non-fatal) so serverless runtimes do
+  // not freeze the function before delivery has even been attempted.
+  if (IMPORTANT_PUSH_TYPES.has(dto.type)) {
+    await sendPushToUser(opts.userId, {
+      title: 'Muxamil.co',
+      body: dto.message,
+      url: deepLinkFor(dto.type, dto.relatedId, opts.recipientRole ?? 'user', opts.actorId),
+      tag: dto.id,
+    }).catch(() => {})
+  }
 
   return dto
 }
@@ -199,6 +238,7 @@ export async function notifyAdmins(opts: {
       message: opts.message,
       relatedId: opts.relatedId,
       actorId: opts.actorId,
+      recipientRole: 'admin',
     })
   }
 }
@@ -232,9 +272,9 @@ export type NewPostPayload = {
 
 /**
  * Fan a newly published post out to every active member except the author:
- * DB row (deterministic id → double-publish/retry-safe) + realtime + push.
- * The DB insert is awaited (fast, batched); push/realtime are fire-and-forget
- * so publishing is never blocked by delivery problems (spec §39 spirit).
+ * DB row (deterministic id → double-publish/retry-safe) + realtime.
+ * Ordinary published posts deliberately do not send device push; those alerts
+ * are reserved for pending approvals and direct responses.
  */
 export async function notifyNewPost(post: NewPostPayload): Promise<number> {
   const { data: users, error } = await supabase
@@ -283,8 +323,8 @@ export async function notifyNewPost(post: NewPostPayload): Promise<number> {
     return 0
   }
 
-  // Realtime + push per recipient — best-effort, never awaited in the caller's
-  // critical path. notification:new refreshes the bell; push wakes closed tabs.
+  // In-app realtime only. Routine published posts deliberately never wake
+  // the device with a push alert.
   void (async () => {
     const dtoBase = {
       type: 'new_post',
@@ -299,12 +339,6 @@ export async function notifyNewPost(post: NewPostPayload): Promise<number> {
         event: 'notification:new',
         room: `user:${u.id}`,
         payload: { ...dtoBase, id: uuidV5(`new_post:${post.id}:${u.id}`), createdAt: nowIso() },
-      }).catch(() => {})
-      sendPushToUser(u.id, {
-        title: 'Muxamil.co',
-        body: `New post: ${post.title}`,
-        url: `/?post=${post.id}`,
-        tag: uuidV5(`new_post:${post.id}:${u.id}`),
       }).catch(() => {})
     }
   })()

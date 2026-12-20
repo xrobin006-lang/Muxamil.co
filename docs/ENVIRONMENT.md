@@ -18,6 +18,9 @@ commands). Real values live **only** in untracked `.env` files.
 | `NEXT_PUBLIC_SITE_URL` | ✅ (prod SEO) | `src/app/layout.tsx` metadataBase, OG/Twitter URLs | e.g. `https://muxamil.co`. **Inlined at build time.** |
 | `WORK_GUIDELINE_DATABASE_URL` | required when Work Guideline is enabled | `prisma/work-guideline.prisma` | PostgreSQL Transaction Pooler URL for the same Muxamil Supabase project. |
 | `WORK_GUIDELINE_DIRECT_URL` | required for Work Guideline Prisma tooling | `prisma/work-guideline.prisma` | Direct or Session Pooler URL for that same project. |
+| `VAPID_PUBLIC_KEY` | required for device push | `src/lib/push.ts` | Public Web Push application key; also returned by the signed-in `/api/push/vapid-key` endpoint. |
+| `VAPID_PRIVATE_KEY` | required for device push | `src/lib/push.ts` | Secret Web Push key; server-side only, never add `NEXT_PUBLIC_`. |
+| `VAPID_SUBJECT` | optional for device push | `src/lib/push.ts` | Contact URI such as `mailto:support@muxamil.co`. |
 | `DATABASE_URL` | dev tooling | `prisma/schema.prisma` | `file:./db/custom.db` — legacy local SQLite only; **production data is Supabase**. |
 | `AI_API_KEY` | optional | `src/lib/ai.ts` | Google Gemini key; empty → AI features degrade (z-ai fallback covers restricted regions). |
 | `AI_MODEL` | optional | `src/lib/ai.ts:17` | default `gemini-3.6-flash`. |
@@ -53,6 +56,7 @@ Template: [`mini-services/realtime-service/.env.example`](../mini-services/realt
 
 ```bash
 openssl rand -hex 32                 # SESSION_SECRET / INTERNAL_API_KEY
+npx web-push generate-vapid-keys    # VAPID_PUBLIC_KEY + VAPID_PRIVATE_KEY
 # Supabase keys: Dashboard → Settings → API
 # Gemini key:    https://aistudio.google.com/apikey
 ```

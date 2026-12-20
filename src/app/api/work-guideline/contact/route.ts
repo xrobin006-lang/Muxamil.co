@@ -27,8 +27,8 @@ export async function POST(req: NextRequest) {
     await notifyAdmins(
       "CONTACT",
       "New support message",
-      `${message.name} (${message.email}): ${message.subject || "(no subject)"}`,
-      "#/admin",
+      `${message.name} sent a support message: ${message.subject || "(no subject)"}`,
+      `#/admin/contact-messages?id=${message.id}`,
     );
     return ok({ ok: true }, { status: 201 });
   });

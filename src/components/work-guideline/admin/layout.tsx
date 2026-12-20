@@ -10,7 +10,7 @@ import type { LucideIcon } from "lucide-react";
 import { Button } from "@/components/wg-ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/wg-ui/sheet";
 import { useApp } from "@/components/work-guideline/provider";
-import { LoadingBlock } from "@/components/work-guideline/ui-bits";
+import { ErrorState, LoadingBlock } from "@/components/work-guideline/ui-bits";
 import { Reveal } from "@/components/work-guideline/motion-bits";
 import { cn } from "@/lib/wg/utils";
 
@@ -44,6 +44,7 @@ const NAV_GROUPS: Array<{ caption: string; items: Array<NavItem> }> = [
     items: [
       { to: "/admin/submissions", label: "Submissions", icon: FileSearch },
       { to: "/admin/payments", label: "Payments", icon: Banknote },
+      { to: "/admin/contact-messages", label: "Support messages", icon: Mail },
     ],
   },
   {
@@ -153,11 +154,12 @@ function NavList({
 }
 
 export function AdminLayout({ children }: { children: ReactNode }) {
-  const { user, loadingAuth, platform } = useApp();
+  const { user, loadingAuth, authError, refreshUser, platform } = useApp();
   const { path } = useRoute();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   if (loadingAuth) return <LoadingBlock label="Checking authorization…" />;
+  if (!user && authError) return <ErrorState message={authError} onRetry={refreshUser} />;
   if (!user || user.role !== "ADMIN") {
     return (
       <div className="mx-auto max-w-md rounded-2xl border border-border bg-white p-10 text-center shadow-sm">

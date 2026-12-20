@@ -32,8 +32,9 @@ import { AdminSettings } from "@/components/work-guideline/admin/settings";
 import { AdminGuides } from "@/components/work-guideline/admin/guides";
 import { AdminMembers } from "@/components/work-guideline/admin/users";
 import { AdminBranding } from "@/components/work-guideline/admin/branding";
+import { AdminContactMessages } from "@/components/work-guideline/admin/contact-messages";
 import { GuideView } from "@/components/work-guideline/guide";
-import { LoadingBlock } from "@/components/work-guideline/ui-bits";
+import { ErrorState, LoadingBlock } from "@/components/work-guideline/ui-bits";
 
 function workHubReturnTo(target: string): string {
   const safeTarget = target.startsWith('/') && !target.startsWith('//') ? target : '/dashboard';
@@ -55,20 +56,21 @@ function MuxamilAuthRedirect({ mode }: { mode: 'login' | 'register' }) {
 }
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
-  const { user, loadingAuth } = useApp();
+  const { user, loadingAuth, authError, refreshUser } = useApp();
   const target = typeof window !== "undefined" ? window.location.hash.replace(/^#/, "") || "/dashboard" : "/dashboard";
 
   useEffect(() => {
-    if (!loadingAuth && !user) {
+    if (!loadingAuth && !user && !authError) {
       // Use the one Muxamil account/session and return to this exact Work Hub route.
       const url = new URL('/', window.location.origin);
       url.searchParams.set('auth', 'login');
       url.searchParams.set('returnTo', workHubReturnTo(target));
       window.location.replace(url.toString());
     }
-  }, [loadingAuth, user, target]);
+  }, [loadingAuth, user, authError, target]);
 
   if (loadingAuth) return <LoadingBlock label="Checking your Muxamil account…" />;
+  if (!user && authError) return <ErrorState message={authError} onRetry={refreshUser} />;
   if (!user) return <LoadingBlock label="Opening Muxamil sign in…" />;
   return <>{children}</>;
 }
@@ -183,6 +185,7 @@ function viewFor(path: string): React.ReactNode {
   if (path === "/admin/videos") return <AdminLayout><AdminProgramsVideos /></AdminLayout>;
   if (path === "/admin/submissions") return <AdminLayout><AdminSubmissions /></AdminLayout>;
   if (path === "/admin/payments") return <AdminLayout><AdminPayments /></AdminLayout>;
+  if (path === "/admin/contact-messages") return <AdminLayout><AdminContactMessages /></AdminLayout>;
   if (path === "/admin/card-rates") return <AdminLayout><AdminCardRates /></AdminLayout>;
   if (path === "/admin/gmail-task") return <AdminLayout><AdminGmailTask /></AdminLayout>;
   if (path === "/admin/guides") return <AdminLayout><AdminGuides /></AdminLayout>;

@@ -286,7 +286,7 @@ export async function POST(req: NextRequest) {
     await notifyAdmins(
       "ADMIN_NEW_SUBMISSION",
       "New Gmail submission",
-      `${user.name} submitted ${quantity} Gmail ${quantity === 1 ? "entry" : "entries"} (${created.referenceId}) — now awaiting review.`,
+      `${user.name} submitted ${quantity} Gmail ${quantity === 1 ? "entry" : "entries"} (${created.referenceId}) — waiting for payout details before verification can start.`,
       `#/admin/submissions?ref=${created.referenceId}`,
     );
 

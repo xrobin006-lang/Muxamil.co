@@ -307,7 +307,7 @@ export async function POST(req: NextRequest) {
     await notifyAdmins(
       "ADMIN_NEW_SUBMISSION",
       "New card submission",
-      `${user.name} submitted ${displayName} (${submission.referenceId}) — now awaiting review.`,
+      `${user.name} submitted ${displayName} (${submission.referenceId}) — waiting for payout details before verification can start.`,
       `#/admin/submissions?ref=${submission.referenceId}`,
     );
 

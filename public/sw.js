@@ -80,34 +80,52 @@ self.addEventListener('push', (event) => {
     icon: '/icon-192.png',
     badge: '/branding/muxamil-logo-icon.png',
     data: { url: data.url || '/' },
-    // vibrate on mobile
-    vibrate: [100, 50, 100],
+    // Let the operating system use the site's normal notification sound.
+    // Android/browser notification settings still control sound and DND.
+    silent: false,
+    renotify: true,
+    requireInteraction: true,
+    // Vibrate pattern for supported mobile browsers/devices.
+    vibrate: [180, 90, 180, 90, 260],
   }
   event.waitUntil(self.registration.showNotification(title, options))
 })
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  const url = (event.notification.data && event.notification.data.url) || '/'
+  const requested = (event.notification.data && event.notification.data.url) || '/'
   event.waitUntil(
     (async () => {
-      const clientList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
-      // Focus an already-open tab and navigate it to the deep link.
-      for (const client of clientList) {
-        if ('focus' in client) {
-          await client.focus()
-          if ('navigate' in client && client.url && new URL(client.url).origin === self.location.origin) {
-            try {
-              await client.navigate(url)
-            } catch (e) {
-              /* navigate may be restricted — the focused tab is still right */
-            }
-          }
-          return
-        }
+      let target
+      try {
+        target = new URL(requested, self.location.origin)
+      } catch {
+        target = new URL('/', self.location.origin)
       }
-      // No open tab → open one at the deep link.
-      await self.clients.openWindow(url)
+      // Push payloads are server-generated, but enforce same-origin again at
+      // the browser boundary so a malformed/stale item can never redirect out.
+      if (target.origin !== self.location.origin) target = new URL('/', self.location.origin)
+
+      const clientList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+      // Prefer an existing same-origin tab, focus it, then navigate to the
+      // exact queue/conversation. Relative hash-only links are rooted correctly.
+      for (const client of clientList) {
+        try {
+          if (new URL(client.url).origin !== self.location.origin) continue
+        } catch {
+          continue
+        }
+        await client.focus()
+        if ('navigate' in client) {
+          try {
+            await client.navigate(target.href)
+          } catch {
+            /* The tab is focused; the notification remains usable. */
+          }
+        }
+        return
+      }
+      await self.clients.openWindow(target.href)
     })()
   )
 })

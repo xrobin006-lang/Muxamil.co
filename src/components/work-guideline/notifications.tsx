@@ -14,21 +14,31 @@ import { EmptyState, ErrorState, LoadingBlock, timeAgo } from "@/components/work
 import type { NotificationDTO } from "@/lib/wg/types";
 import { cn } from "@/lib/wg/utils";
 import { toast } from "sonner";
+import { PushNotificationsControl } from "@/components/shared/push-notifications-control";
 
 const ICONS: Record<string, { icon: React.ComponentType<{ className?: string }>; cls: string }> = {
   SUBMISSION_RECEIVED: { icon: FileText, cls: "text-sky-600 border-sky-200 bg-sky-50" },
+  PAYMENT_DETAILS_SAVED: { icon: ShieldCheck, cls: "text-emerald-600 border-emerald-200 bg-emerald-50" },
+  GMAIL_ENTRY_REVIEW: { icon: SearchCheck, cls: "text-sky-600 border-sky-200 bg-sky-50" },
+  ELIGIBLE_ADJUSTED: { icon: Banknote, cls: "text-amber-600 border-amber-200 bg-amber-50" },
+  MEMBER_NOTE: { icon: BellRing, cls: "text-primary border-primary/25 bg-accent" },
+  CONTACT_REPLY: { icon: Bell, cls: "text-primary border-primary/25 bg-accent" },
+  ACCOUNT: { icon: ShieldCheck, cls: "text-amber-600 border-amber-200 bg-amber-50" },
   STATUS_UNDER_REVIEW: { icon: SearchCheck, cls: "text-sky-600 border-sky-200 bg-sky-50" },
   STATUS_APPROVED: { icon: BadgeCheck, cls: "text-emerald-600 border-emerald-200 bg-emerald-50" },
   STATUS_REJECTED: { icon: XCircle, cls: "text-rose-600 border-rose-200 bg-rose-50" },
   STATUS_ACTION_REQUIRED: { icon: ShieldCheck, cls: "text-orange-600 border-orange-200 bg-orange-50" },
   STATUS_PAYMENT_PROCESSING: { icon: Clock3, cls: "text-primary border-primary/25 bg-accent" },
+  PAYMENT_PROCESSING: { icon: Clock3, cls: "text-primary border-primary/25 bg-accent" },
+  PAYMENT_PARTIAL: { icon: Banknote, cls: "text-amber-600 border-amber-200 bg-amber-50" },
   PAYMENT_COMPLETED: { icon: Banknote, cls: "text-emerald-600 border-emerald-200 bg-emerald-50" },
+  RECEIPT_AVAILABLE: { icon: FileText, cls: "text-emerald-600 border-emerald-200 bg-emerald-50" },
   PAYMENT_FAILED: { icon: XCircle, cls: "text-rose-600 border-rose-200 bg-rose-50" },
   PAYMENT_REVERSED: { icon: Undo2, cls: "text-slate-600 border-slate-300 bg-slate-100" },
 };
 
 export function NotificationsView() {
-  const { refreshUser } = useApp();
+  const { refreshUser, user } = useApp();
   const [items, setItems] = useState<NotificationDTO[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -70,6 +80,7 @@ export function NotificationsView() {
 
   return (
     <div className="animate-fade-up mx-auto max-w-3xl space-y-6">
+      <PushNotificationsControl accountKey={user?.email.toLowerCase()} />
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="font-display text-3xl font-extrabold tracking-tight text-brand">Notifications</h1>
@@ -128,7 +139,7 @@ export function NotificationsView() {
 
       <p className="flex items-center justify-center gap-2 text-xs text-muted-foreground/70">
         <Settings2 className="h-3.5 w-3.5" />
-        In-app notifications only — email delivery activates once an email provider is configured for this deployment.
+        In-app notification history is always available. Device alerts are delivered when this browser has allowed notifications and registered its device.
       </p>
     </div>
   );

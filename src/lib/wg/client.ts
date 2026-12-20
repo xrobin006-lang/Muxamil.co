@@ -30,8 +30,9 @@ export async function api<T = unknown>(path: string, init?: RequestInit): Promis
   let data: Record<string, unknown> = {};
   try { data = (await res.json()) as Record<string, unknown>; } catch { /* non-JSON response */ }
   if (!res.ok) {
-    const err = new Error((data.error as string) || `Request failed (${res.status}).`) as Error & { data?: Record<string, unknown> };
+    const err = new Error((data.error as string) || `Request failed (${res.status}).`) as Error & { data?: Record<string, unknown>; status?: number };
     err.data = data;
+    err.status = res.status;
     throw err;
   }
   return data as T;

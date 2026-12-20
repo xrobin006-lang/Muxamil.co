@@ -321,6 +321,7 @@ export function HybridPlayer({
       playerVars: {
         rel: 0,
         modestbranding: 1,
+        fs: 1,
         playsinline: 1,
         start: Math.max(0, Math.floor(startedAtRef.current)),
         origin: window.location.origin,
@@ -352,12 +353,27 @@ export function HybridPlayer({
               frame.style.position = 'absolute'
               frame.style.top = '0'
               frame.style.left = '0'
+              // The IFrame API sets intrinsic pixel dimensions. On narrow/rotated
+              // viewports, keep the generated iframe tied to the measured shell
+              // and override stale inline dimensions that can leave the video
+              // rendered as a small top-left rectangle inside a black surface.
+              frame.setAttribute('width', String(width))
+              frame.setAttribute('height', String(height))
+              frame.setAttribute('allowfullscreen', 'true')
+              frame.setAttribute(
+                'allow',
+                'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen',
+              )
+              frame.style.position = 'absolute'
+              frame.style.inset = '0'
               frame.style.width = `${width}px`
               frame.style.height = `${height}px`
-              frame.style.display = 'block'
               frame.style.maxWidth = '100%'
+              frame.style.minWidth = '0'
+              frame.style.display = 'block'
               frame.style.border = '0'
               frame.style.margin = '0'
+              frame.style.padding = '0'
             }
           }
           applyResponsiveSize()

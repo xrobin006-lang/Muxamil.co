@@ -37,6 +37,7 @@ import { timeAgo } from '@/lib/format'
 import type { NotificationDTO } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { EmptyState } from '../components/empty-state'
+import { PushNotificationsControl } from '@/components/shared/push-notifications-control'
 
 type NotificationsResponse = {
   notifications: NotificationDTO[]
@@ -64,6 +65,7 @@ const TYPE_STYLES: Record<string, IconStyle> = {
   unverification: { icon: BadgeMinus, className: 'bg-amber-500/12 text-amber-700 dark:text-amber-400' },
   block: { icon: ShieldAlert, className: 'bg-destructive/10 text-destructive' },
   unblock: { icon: ShieldCheck, className: 'bg-primary/12 text-primary' },
+  restriction: { icon: ShieldAlert, className: 'bg-amber-500/12 text-amber-700 dark:text-amber-400' },
   security: { icon: KeyRound, className: 'bg-amber-500/12 text-amber-700 dark:text-amber-400' },
   // Store / checkout flow
   'store-order': { icon: ShoppingBag, className: 'bg-primary/12 text-primary' },
@@ -235,6 +237,7 @@ export default function NotificationsView() {
 
   return (
     <div className="space-y-4">
+      <PushNotificationsControl accountKey={user.email.toLowerCase()} />
       {/* Toolbar */}
       <div className="flex items-center justify-between gap-3 rounded-2xl border bg-card p-3 shadow-sm sm:p-4">
         <p className="min-w-0 truncate text-sm text-muted-foreground" aria-live="polite">

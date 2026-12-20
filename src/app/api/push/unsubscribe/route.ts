@@ -13,7 +13,7 @@ export async function POST(req: NextRequest) {
     const endpoint = typeof body?.endpoint === 'string' ? body.endpoint : ''
     if (!endpoint.startsWith('https://')) return fail('A valid endpoint is required.')
 
-    await removeSubscription(endpoint, user.id)
-    return ok({ success: true })
+    const keepBrowserSubscription = await removeSubscription(endpoint, user.id)
+    return ok({ success: true, keepBrowserSubscription })
   })
 }

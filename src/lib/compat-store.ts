@@ -13,8 +13,8 @@ import { supabase, nowIso } from '@/lib/supabase'
  * spec §31-§34 structures are stored as namespaced rows in settings_versions:
  *
  *   mux:follower_adj:<userId>            → { adjustment: number }
- *   mux:push_sub:<sha256(endpoint)>      → { userId, endpoint, p256dh, auth,
- *                                            userAgent, updatedAt }
+ *   mux:push_sub:<sha256(endpoint)>:<sha256(userId)> → { userId, endpoint,
+ *                                            p256dh, auth, userAgent, updatedAt }
  *
  * Security profile (verified live against the project):
  *   - `anon` has NO grant on settings_versions (42501) → push credentials
@@ -36,25 +36,37 @@ const PUSH_PREFIX = 'mux:push_sub:'
 const PUSH_LIKE = `${PUSH_PREFIX}%`
 
 // ---------------------------------------------------------------------------
-// Availability probe — cached for the process lifetime (storage shape cannot
-// change without a server restart; same contract as the old migration probes).
+// Availability probe — successful readiness is cached for the process lifetime;
+// failed probes are retried so a temporary provider outage can recover.
 // ---------------------------------------------------------------------------
 
 let storeReadyPromise: Promise<boolean> | null = null
 async function probeStore(): Promise<boolean> {
-  // NOT head:true — HEAD responses carry no error body, so error.code (which
-  // distinguishes "table missing/unauthorized" from real errors) would be
-  // unavailable (same lesson the live push probe learned).
-  const { error } = await supabase.from('settings_versions').select('id').limit(1)
-  const unavailable =
-    error && (error.code === '42P01' || error.code === 'PGRST205' || error.code === '42501')
-  return !error || !unavailable
+  try {
+    // NOT head:true — HEAD responses carry no error body, so error.code (which
+    // distinguishes "table missing/unauthorized" from real errors) would be
+    // unavailable (same lesson the live push probe learned).
+    const { error } = await supabase.from('settings_versions').select('id').limit(1)
+    if (!error) return true
+    const unavailable = ['42P01', 'PGRST205', '42501'].includes(error.code ?? '')
+    if (unavailable) return false
+    // An unexpected provider/connection error is NOT proof that storage works.
+    console.warn('[compat-store] readiness probe failed:', error.code ?? 'unknown', error.message)
+    return false
+  } catch (error) {
+    console.warn('[compat-store] readiness probe unavailable; it will retry:', error instanceof Error ? error.message : 'unknown error')
+    return false
+  }
 }
 
-/** True when the compat store is readable (table exists + granted). */
+/** True when the compat store is readable. Failed probes are not cached so a
+ * temporary Supabase outage cannot permanently disable push for this process. */
 export async function storeReady(): Promise<boolean> {
   storeReadyPromise ??= probeStore()
-  return storeReadyPromise
+  const pending = storeReadyPromise
+  const ready = await pending
+  if (!ready && storeReadyPromise === pending) storeReadyPromise = null
+  return ready
 }
 
 // ---------------------------------------------------------------------------
@@ -147,8 +159,14 @@ type PushData = {
   updatedAt?: unknown
 }
 
-const pushSection = (endpoint: string) =>
+// A browser push endpoint can be used by more than one signed-in account in a
+// shared browser profile. Keep one row per (endpoint, account), not one row per
+// endpoint globally; otherwise the most recently signed-in account steals the
+// device mapping and earlier accounts stop receiving their own alerts.
+const endpointPushSection = (endpoint: string) =>
   `${PUSH_PREFIX}${createHash('sha256').update(endpoint).digest('hex')}`
+const pushSection = (endpoint: string, userId: string) =>
+  `${endpointPushSection(endpoint)}:${createHash('sha256').update(userId).digest('hex').slice(0, 24)}`
 
 function toRecord(row: { id: string; version_data: PushData | null }): PushSubscriptionRecord | null {
   const d = row.version_data
@@ -178,13 +196,14 @@ export async function listPushSubscriptions(userId: string): Promise<PushSubscri
   return [...seen.values()]
 }
 
-/** Upsert one device subscription (dedupe on endpoint hash section). */
+/** Upsert one device subscription for one account (dedupe on endpoint+account). */
 export async function savePushSubscription(
   userId: string,
   sub: { endpoint: string; keys: { p256dh: string; auth: string } },
   userAgent: string | null
 ): Promise<void> {
-  const section = pushSection(sub.endpoint)
+  const section = pushSection(sub.endpoint, userId)
+  const legacySection = endpointPushSection(sub.endpoint)
   const version_data: PushData = {
     userId,
     endpoint: sub.endpoint,
@@ -193,27 +212,48 @@ export async function savePushSubscription(
     userAgent: userAgent ?? null,
     updatedAt: nowIso(),
   }
-  // Update every existing row for this endpoint section (rotated keys…)…
+  const payload = { version_data, notes: 'mux web push subscription' }
+
+  // First update the account-scoped row (covers key rotation and repeat login).
   const upd = await supabase
     .from('settings_versions')
-    .update({ version_data, notes: 'mux web push subscription' })
+    .update(payload)
     .eq('section', section)
     .select('id')
   if (upd.error) throw new Error(upd.error.message)
   if (upd.data && upd.data.length > 0) return
 
-  // …first subscribe for this browser → insert.
+  // Backward-compatible migration: older releases stored a single row per
+  // endpoint. Claim that legacy row only when it already belongs to this user;
+  // never steal another account's legacy registration.
+  const legacy = await supabase
+    .from('settings_versions')
+    .select('id,version_data')
+    .eq('section', legacySection)
+    .maybeSingle()
+  if (legacy.error) throw new Error(legacy.error.message)
+  const legacyData = legacy.data?.version_data as PushData | null | undefined
+  if (legacy.data?.id && legacyData?.userId === userId) {
+    const migrated = await supabase
+      .from('settings_versions')
+      .update({ section, ...payload })
+      .eq('id', legacy.data.id)
+      .select('id')
+    if (migrated.error) throw new Error(migrated.error.message)
+    if (migrated.data?.length) return
+  }
+
+  // One browser endpoint may now have separate rows for multiple Muxamil
+  // accounts. This is needed for shared testing devices/browser profiles.
   const ins = await supabase.from('settings_versions').insert({
     section,
-    version_data,
-    notes: 'mux web push subscription',
+    ...payload,
   })
   if (ins.error) {
     if (ins.error.code === '23505') {
-      // Concurrent subscribe for the same endpoint — converge via update.
       const retry = await supabase
         .from('settings_versions')
-        .update({ version_data })
+        .update(payload)
         .eq('section', section)
         .select('id')
       if (retry.error) throw new Error(retry.error.message)
@@ -223,15 +263,33 @@ export async function savePushSubscription(
   }
 }
 
-/** Remove a device subscription — only its owner may do so. */
-export async function removePushSubscription(endpoint: string, userId: string): Promise<void> {
-  const { error } = await supabase
+/** Remove only this account's registration; other accounts on the same browser remain linked. */
+export async function removePushSubscription(endpoint: string, userId: string): Promise<boolean> {
+  const scoped = await supabase
     .from('settings_versions')
     .delete()
     .like('section', PUSH_LIKE)
-    .eq('section', pushSection(endpoint))
+    .eq('section', pushSection(endpoint, userId))
     .filter('version_data->>userId', 'eq', userId)
-  if (error) throw new Error(error.message)
+  if (scoped.error) throw new Error(scoped.error.message)
+
+  // Also remove this user's pre-upgrade legacy row, if one still exists.
+  const legacy = await supabase
+    .from('settings_versions')
+    .delete()
+    .eq('section', endpointPushSection(endpoint))
+    .filter('version_data->>userId', 'eq', userId)
+  if (legacy.error) throw new Error(legacy.error.message)
+
+  // A shared browser endpoint may still be registered for another signed-in
+  // account. Tell the client not to unsubscribe the browser-level endpoint in
+  // that case; only this account's server-side association was removed.
+  const remaining = await supabase
+    .from('settings_versions')
+    .select('id', { count: 'exact', head: true })
+    .like('section', `${endpointPushSection(endpoint)}%`)
+  if (remaining.error) throw new Error(remaining.error.message)
+  return (remaining.count ?? 0) > 0
 }
 
 /** How many devices a user has registered (for the UI status endpoint). */
@@ -241,7 +299,6 @@ export async function countPushSubscriptions(userId: string): Promise<number> {
     .select('id', { count: 'exact', head: true })
     .like('section', PUSH_LIKE)
     .filter('version_data->>userId', 'eq', userId)
-    .limit(1)
   if (error) return 0
   return count ?? 0
 }

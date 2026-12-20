@@ -4,7 +4,7 @@ import { ApiError, handle, ok, readJson, requireUser, sanitizeText } from "@/lib
 import { checkRateLimit } from "@/lib/wg/rate-limit";
 import { normalizePkMobile } from "@/lib/wg/constants";
 import { getSettings, verificationWindowHours } from "@/lib/wg/settings";
-import { notifyUser } from "@/lib/wg/notify";
+import { notifyAdmins, notifyUser } from "@/lib/wg/notify";
 import { paymentMethodToPublicDTO, submissionToDTO } from "@/lib/wg/dto";
 import { formatAmountServer, getCurrencyContext } from "@/lib/wg/currency";
 
@@ -174,6 +174,14 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ ref: stri
       "You're all set — review in progress",
       `Payment details for ${submission.referenceId} were saved (${method.name}). Your ${windowHours}-hour verification window has started. We never ask for your wallet PIN or OTP.`,
       `#/submissions/${submission.referenceId}`,
+    );
+    // Step 2 completes the submission and puts it in the administrator's
+    // verification queue. Alert admins here as well as on initial submission.
+    await notifyAdmins(
+      "ADMIN_PAYMENT_DETAILS",
+      "Submission ready for review",
+      `${user.name} added payout details for ${submission.referenceId}. The submission is now awaiting verification.`,
+      `#/admin/submissions?ref=${submission.referenceId}`,
     );
 
     return ok({

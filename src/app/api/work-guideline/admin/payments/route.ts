@@ -35,7 +35,7 @@ import { NextRequest } from "next/server";
 import { db } from "@/lib/wg/db";
 import { ApiError, handle, ok, requireAdmin, sanitizeText } from "@/lib/wg/api";
 import { saveUpload } from "@/lib/wg/uploads";
-import { logAudit, notifyUser } from "@/lib/wg/notify";
+import { logAudit, notifyUser, pushExistingMemberNotification } from "@/lib/wg/notify";
 import { submissionToDTO, cardRateImageUrl } from "@/lib/wg/dto";
 import { formatAmountServer, getCurrencyContext, validateAmountForCurrency } from "@/lib/wg/currency";
 import { summarizeLedger, syncSubmissionPaymentStatus } from "@/lib/wg/payments";
@@ -249,6 +249,17 @@ export async function POST(req: NextRequest) {
       proofPath = await saveUpload(proof, "proofs", submission.userId);
     }
 
+    type CommittedMemberNotification = {
+      id: string;
+      type: string;
+      title: string;
+      message: string;
+      link: string;
+    };
+    // The notification is assigned inside Prisma's transaction callback.
+    // Keep it in a mutable holder so TypeScript does not incorrectly narrow
+    // the outer variable to `never` after the callback boundary.
+    const committedMemberNotification: { value: CommittedMemberNotification | null } = { value: null };
     const payment = await db.$transaction(async (tx) => {
       let record;
       if (openRecord) {
@@ -297,7 +308,7 @@ export async function POST(req: NextRequest) {
 
       // Member notifications — honest, exactly-once semantics.
       if (markAs === "COMPLETED" && resultingStatus === "PAID" && submission.status !== "PAID") {
-        await tx.notification.create({
+        const notification = await tx.notification.create({
           data: {
             userId: submission.userId,
             type: "PAYMENT_COMPLETED",
@@ -305,33 +316,71 @@ export async function POST(req: NextRequest) {
             message: `Your payment of ${formatAmountServer(amount, currencyRaw, currencyCtx)} for submission ${submission.referenceId} has been marked as paid.${proofPath ? " Your payment receipt is now available." : " Check your payment history for details."}`,
             link: `#/payments/${submission.referenceId}`,
           },
+          select: { id: true },
         });
+        committedMemberNotification.value = {
+          id: notification.id,
+          type: "PAYMENT_COMPLETED",
+          title: "Payment Completed Successfully!",
+          message: `Your payment of ${formatAmountServer(amount, currencyRaw, currencyCtx)} for submission ${submission.referenceId} has been marked as paid.${proofPath ? " Your payment receipt is now available." : " Check your payment history for details."}`,
+          link: `#/payments/${submission.referenceId}`,
+        };
       } else if (markAs === "COMPLETED" && resultingStatus !== "PAID") {
         // Partial installment completed — the balance is still open.
         const outstandingAfter = Math.max(0, Math.round((ledgerBefore.eligible - (ledgerBefore.paid + amount)) * 100) / 100);
-        await tx.notification.create({
+        const message = `A partial payment of ${formatAmountServer(amount, currencyRaw, currencyCtx)} was recorded for submission ${submission.referenceId}. The remaining balance is ${formatAmountServer(outstandingAfter, currencyRaw, currencyCtx)}.${memberNoteRaw ? ` Note: ${memberNoteRaw.slice(0, 200)}` : ""}`;
+        const notification = await tx.notification.create({
           data: {
             userId: submission.userId,
             type: "PAYMENT_PARTIAL",
             title: "Partial payment received",
-            message: `A partial payment of ${formatAmountServer(amount, currencyRaw, currencyCtx)} was recorded for submission ${submission.referenceId}. The remaining balance is ${formatAmountServer(outstandingAfter, currencyRaw, currencyCtx)}.${memberNoteRaw ? ` Note: ${memberNoteRaw.slice(0, 200)}` : ""}`,
+            message,
             link: `#/submissions/${submission.referenceId}`,
           },
+          select: { id: true },
         });
+        committedMemberNotification.value = {
+          id: notification.id,
+          type: "PAYMENT_PARTIAL",
+          title: "Partial payment received",
+          message,
+          link: `#/submissions/${submission.referenceId}`,
+        };
       } else if (markAs === "PROCESSING" && submission.status === "APPROVED") {
-        await tx.notification.create({
+        const message = `Your payment for submission ${submission.referenceId} is being processed via ${method}.`;
+        const notification = await tx.notification.create({
           data: {
             userId: submission.userId,
             type: "PAYMENT_PROCESSING",
             title: "Payment processing",
-            message: `Your payment for submission ${submission.referenceId} is being processed via ${method}.`,
+            message,
             link: `#/submissions/${submission.referenceId}`,
           },
+          select: { id: true },
         });
+        committedMemberNotification.value = {
+          id: notification.id,
+          type: "PAYMENT_PROCESSING",
+          title: "Payment processing",
+          message,
+          link: `#/submissions/${submission.referenceId}`,
+        };
       }
 
       return record;
     });
+
+    const memberNotification = committedMemberNotification.value;
+    if (memberNotification) {
+      await pushExistingMemberNotification(
+        submission.userId,
+        memberNotification.id,
+        memberNotification.type,
+        memberNotification.title,
+        memberNotification.message,
+        memberNotification.link,
+      );
+    }
 
     await logAudit(
       admin,

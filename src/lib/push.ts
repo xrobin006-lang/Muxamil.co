@@ -20,7 +20,7 @@ import {
  *    VAPID_SUBJECT). The public key is served to clients via
  *    GET /api/push/vapid-key; the private key never leaves the server.
  *  - Subscriptions are persisted in the compat KV store (settings_versions,
- *    namespaced rows `mux:push_sub:<sha256(endpoint)>` — see compat-store.ts
+ *    namespaced rows scoped by endpoint and account hashes — see compat-store.ts
  *    for the security profile). One row per endpoint, so multiple devices
  *    per user dedupe naturally.
  *  - Dead endpoints (410/404) are cleaned up automatically.
@@ -61,10 +61,21 @@ export async function pushReady(): Promise<boolean> {
 export type PushPayloadInput = {
   title: string
   body: string
-  /** Deep link opened on tap, e.g. "/?post=<uuid>" or "/?chat=1". */
+  /** Same-origin path/hash opened on tap. External destinations are rejected. */
   url: string
   /** Notification id — used as the push tag so duplicates collapse. */
   tag: string
+}
+
+function safeLocalUrl(input: string): string {
+  if (!input || !input.startsWith("/") || input.startsWith("//") || input.includes("\\")) return "/";
+  try {
+    const url = new URL(input, "https://muxamil.invalid");
+    if (url.origin !== "https://muxamil.invalid") return "/";
+    return `${url.pathname}${url.search}${url.hash}`;
+  } catch {
+    return "/";
+  }
 }
 
 /**
@@ -72,42 +83,72 @@ export type PushPayloadInput = {
  * Fire-and-forget by design: all errors are swallowed after logging, and
  * 404/410 endpoints are pruned so the store stays healthy.
  */
-export async function sendPushToUser(userId: string, payload: PushPayloadInput): Promise<void> {
-  try {
-    if (!(await pushReady())) return
-    const subs: PushSubscriptionRecord[] = await listPushSubscriptions(userId)
-    if (subs.length === 0) return
+export type PushDispatchResult = {
+  ready: boolean
+  devices: number
+  accepted: number
+  failed: number
+}
 
-    const json = JSON.stringify(payload)
+export async function sendPushToUser(userId: string, payload: PushPayloadInput): Promise<PushDispatchResult> {
+  try {
+    if (!(await pushReady())) return { ready: false, devices: 0, accepted: 0, failed: 0 }
+    const subs: PushSubscriptionRecord[] = await listPushSubscriptions(userId)
+    if (subs.length === 0) return { ready: true, devices: 0, accepted: 0, failed: 0 }
+
+    const json = JSON.stringify({
+      ...payload,
+      title: payload.title.slice(0, 120),
+      body: payload.body.slice(0, 500),
+      url: safeLocalUrl(payload.url),
+      tag: payload.tag.slice(0, 120),
+    })
     const TTL = 24 * 60 * 60 // 24h — stale pushes are pointless
-    await Promise.allSettled(
-      subs.map(async (row) => {
-        try {
-          await webpush.sendNotification(
-            { endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth } },
-            json,
-            { TTL, urgency: 'normal' }
-          )
-        } catch (err) {
-          const status = (err as { statusCode?: number }).statusCode
-          // Gone / NotFound — the browser unsubscribed or rotated keys.
-          if (status === 404 || status === 410) {
-            await deletePushSubscriptionRow(row.id)
-          } else {
-            console.warn(
-              `[push] send failed (${status ?? 'n/a'}) for device ${row.id.slice(0, 8)}…`
+    const outcomes = await Promise.all(
+      subs.map(async (row): Promise<boolean> => {
+        for (let attempt = 0; attempt < 3; attempt += 1) {
+          try {
+            await webpush.sendNotification(
+              { endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth } },
+              json,
+              { TTL, urgency: 'high' }
             )
+            return true
+          } catch (err) {
+            const status = (err as { statusCode?: number }).statusCode
+            // Gone / NotFound — the browser unsubscribed or rotated keys.
+            if (status === 404 || status === 410) {
+              await deletePushSubscriptionRow(row.id).catch(() => {})
+              return false
+            }
+            const retryable = status == null || status === 408 || status === 429 || status >= 500
+            if (retryable && attempt < 2) {
+              await new Promise((resolve) => setTimeout(resolve, attempt === 0 ? 250 : 750))
+              continue
+            }
+            console.warn(`[push] send failed (${status ?? 'n/a'}) for device ${row.id.slice(0, 8)}…`)
+            return false
           }
         }
+        return false
       })
     )
+    const accepted = outcomes.filter(Boolean).length
+    const result = { ready: true, devices: subs.length, accepted, failed: subs.length - accepted }
+    if (result.accepted > 0) {
+      console.info(`[push] accepted by ${result.accepted}/${result.devices} device endpoint(s)`)
+    } else {
+      console.warn(`[push] no device accepted the notification (${result.devices} registered endpoint(s))`)
+    }
+    return result
   } catch (err) {
     // Never let push break the notification flow.
     console.warn('[push] dispatch skipped:', (err as Error).message)
+    return { ready: false, devices: 0, accepted: 0, failed: 0 }
   }
 }
 
-/** Upsert one device subscription for a user (dedupe on endpoint). */
+/** Upsert one device subscription for a user (dedupe on endpoint and account). */
 export async function saveSubscription(
   userId: string,
   sub: { endpoint: string; keys: { p256dh: string; auth: string } },
@@ -117,8 +158,8 @@ export async function saveSubscription(
 }
 
 /** Remove a device subscription (user-initiated unsubscribe). */
-export async function removeSubscription(endpoint: string, userId: string): Promise<void> {
-  await removePushSubscription(endpoint, userId)
+export async function removeSubscription(endpoint: string, userId: string): Promise<boolean> {
+  return removePushSubscription(endpoint, userId)
 }
 
 /** How many devices a user has registered (for the UI status endpoint). */
