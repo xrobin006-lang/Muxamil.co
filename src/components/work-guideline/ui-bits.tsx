@@ -15,6 +15,7 @@ import { cn } from "@/lib/wg/utils";
 import { STATUS_LABELS, isGmailProgram, type SubmissionStatus } from "@/lib/wg/constants";
 import { parseAspectRatio, parseVideoUrl } from "@/lib/wg/video";
 import type { CurrencyContextPublic, ProgramDTO, StepDTO } from "@/lib/wg/types";
+import { SocialVideoEmbed } from "@/components/app/components/social-video-embed";
 import { format, formatDistanceToNow, parseISO } from "date-fns";
 
 // ---------------------------------------------------------------------------
@@ -1421,7 +1422,7 @@ function classifyMediaError(code: number | undefined, hasKnownExt: boolean): str
   if (code === 4) {
     return hasKnownExt
       ? "The video file could not be played. It may use a format this device does not support, or the file is unavailable."
-      : "This link does not point to a playable video file — it may be a web page or an unsupported share link. A direct MP4/WebM link, a YouTube link, or a Vimeo link is required.";
+      : "This video link could not be recognized. Use a supported video-platform URL, a direct MP4/WebM/MOV file, or upload a video. Some providers require their original app or website when embedding is restricted.";
   }
   if (code === 2) return "A network error interrupted the video download. Check your connection and try again.";
   if (code === 3) return "The video file is corrupted or uses a format this device cannot decode.";
@@ -1651,8 +1652,7 @@ export function VideoPlayer({
           <CircleSlash className="mx-auto h-8 w-8 text-amber-500" />
           <p className="mt-3 text-sm font-semibold text-amber-800">This video link is not supported</p>
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-            The saved link cannot be played here. Supported sources are YouTube, Vimeo, direct MP4/WebM video files, and uploaded
-            videos. Please check back after the administrator updates this step.
+            The saved link could not be recognized. Use a supported video-platform URL, a direct MP4/WebM/MOV file, or upload a video. Some providers require the original app or website when embedding is restricted.
           </p>
         </div>
       </div>
@@ -1687,6 +1687,10 @@ export function VideoPlayer({
         className={className}
       />
     );
+  }
+
+  if (parsed.kind === "platform") {
+    return <SocialVideoEmbed video={{ ...parsed.source, thumbnailUrl: step.thumbnailUrl || null }} className={cn("w-full", className)} />;
   }
 
   return (

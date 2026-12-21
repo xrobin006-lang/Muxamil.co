@@ -19,7 +19,8 @@ import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog'
 import { apiGet, apiJson, apiUpload } from '@/lib/api-client'
-import { parseYouTubeUrl } from '@/lib/youtube'
+import { parseSocialVideo, getSocialVideoLabel } from '@/lib/social-video'
+import { SocialVideoEmbed } from '@/components/app/components/social-video-embed'
 import { cn } from '@/lib/utils'
 import { iconLabel, SELECTABLE_ICON_KEYS, smartTutorialIcon } from '@/lib/learning/icons'
 import { SmartIcon } from '@/lib/learning/icon-component'
@@ -209,7 +210,7 @@ export default function AdminWebsiteFeatures({ initialCreate, initialTab }: { in
 
   const ytPreview = useMemo(() => {
     if (!form.youtubeUrl.trim()) return null
-    return parseYouTubeUrl(form.youtubeUrl)
+    return parseSocialVideo(form.youtubeUrl)
   }, [form.youtubeUrl])
 
   const previewSmartIcon = useMemo(
@@ -284,8 +285,8 @@ export default function AdminWebsiteFeatures({ initialCreate, initialTab }: { in
       return
     }
     const useYouTube = form.sourceMode === 'youtube' || form.sourceMode === 'hosted'
-    if (useYouTube && !parseYouTubeUrl(form.youtubeUrl) && form.sourceMode === 'youtube') {
-      toast.error('Enter a valid YouTube link.')
+    if (useYouTube && !parseSocialVideo(form.youtubeUrl) && form.sourceMode === 'youtube') {
+      toast.error('Enter a valid link from a supported video platform.')
       return
     }
     setSaving(true)
@@ -404,7 +405,7 @@ export default function AdminWebsiteFeatures({ initialCreate, initialTab }: { in
   // ---- direct video upload (hybrid §8) ---------------------------------------
   const startVideoUpload = async (file: File) => {
     if (!hosting?.configured) {
-      toast.error('Direct video hosting is not configured. Set the provider environment variables (server-side) to enable uploads. YouTube links keep working meanwhile.')
+      toast.error('Direct video hosting is not configured. Set the provider environment variables (server-side) to enable uploads. Supported video-platform links remain available meanwhile.')
       return
     }
     if (file.size > 200 * 1024 * 1024) {
@@ -561,8 +562,8 @@ export default function AdminWebsiteFeatures({ initialCreate, initialTab }: { in
           <Film className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span className="min-w-0 flex-1">
             {hosting.configured
-              ? `Direct video hosting is ON (${hosting.provider === 'bunny' ? 'Bunny Stream' : 'Cloudflare Stream'}). YouTube links keep working as before.`
-              : `Direct video hosting is OFF — required env: ${hosting.requiredEnv.join(', ')}. YouTube tutorials are unaffected.`}
+              ? `Direct video hosting is ON (${hosting.provider === 'bunny' ? 'Bunny Stream' : 'Cloudflare Stream'}). Supported video-platform links keep working as before.`
+              : `Direct video hosting is OFF — required env: ${hosting.requiredEnv.join(', ')}. External video-platform tutorials are unaffected.`}
           </span>
         </div>
       )}
@@ -825,7 +826,7 @@ export default function AdminWebsiteFeatures({ initialCreate, initialTab }: { in
                 <div className="flex rounded-lg bg-muted p-0.5" role="group" aria-label="Video source mode">
                   {(
                     [
-                      { id: 'youtube' as const, label: 'YouTube URL' },
+                      { id: 'youtube' as const, label: 'Video platform URL' },
                       { id: 'upload' as const, label: 'Direct upload' },
                       { id: 'hosted' as const, label: 'Existing hosted' },
                     ]
@@ -849,26 +850,20 @@ export default function AdminWebsiteFeatures({ initialCreate, initialTab }: { in
               {form.sourceMode === 'youtube' && (
                 <div className="space-y-2">
                   <div className="space-y-1.5">
-                    <Label htmlFor="wf-yt">YouTube URL *</Label>
-                    <Input id="wf-yt" value={form.youtubeUrl} onChange={(e) => setForm((f) => ({ ...f, youtubeUrl: e.target.value }))} placeholder="https://www.youtube.com/watch?v=…" dir="ltr" />
+                    <Label htmlFor="wf-yt">Video platform URL *</Label>
+                    <Input id="wf-yt" value={form.youtubeUrl} onChange={(e) => setForm((f) => ({ ...f, youtubeUrl: e.target.value }))} placeholder="YouTube, Facebook, TikTok, Instagram, Vimeo or another supported video URL" dir="ltr" />
                     {form.youtubeUrl.trim() && !ytPreview && (
-                      <p className="text-xs text-destructive">Not a valid YouTube link (watch, youtu.be, embed or shorts).</p>
+                      <p className="text-xs text-destructive">Enter a valid video URL from one of the supported platforms.</p>
                     )}
                   </div>
                   {ytPreview && (
-                    <div className="overflow-hidden rounded-xl border">
-                      <div className="relative aspect-video bg-black">
-                        <img src={ytPreview.thumbnailUrl} alt="" className="h-full w-full object-cover opacity-90" />
-                        <span className="absolute inset-0 flex items-center justify-center">
-                          <span className="flex h-14 w-14 items-center justify-center rounded-full bg-red-600/95 text-white shadow-xl">
-                            <Play className="ml-0.5 h-6 w-6" fill="currentColor" aria-hidden="true" />
-                          </span>
-                        </span>
-                      </div>
-                      <p className="flex items-center gap-2 bg-muted px-3 py-2 text-xs text-muted-foreground">
+                    <div className="space-y-2 rounded-xl border p-2.5">
+                      <p className="flex items-center gap-2 text-xs text-muted-foreground">
                         <BadgeCheck className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
-                        Valid YouTube link — video ID {ytPreview.videoId}
+                        Recognized: {getSocialVideoLabel(ytPreview.provider, ytPreview.platformName)}
+                        {ytPreview.mode === 'external' ? ' · original provider link' : ' · public embed where allowed'}
                       </p>
+                      <SocialVideoEmbed video={{ ...ytPreview, thumbnailUrl: form.thumbnailUrl.trim() || null }} className="w-full" />
                     </div>
                   )}
                 </div>
@@ -893,7 +888,7 @@ export default function AdminWebsiteFeatures({ initialCreate, initialTab }: { in
                         Direct uploads are not configured
                       </p>
                       <p className="mt-1 leading-relaxed">
-                        Set <code className="rounded bg-muted px-1 py-0.5">{hosting?.requiredEnv.join(' / ') ?? 'BUNNY_API_KEY, BUNNY_LIBRARY_ID'}</code> (server-side env only) to enable. YouTube links keep working meanwhile — no upload is faked.
+                        Set <code className="rounded bg-muted px-1 py-0.5">{hosting?.requiredEnv.join(' / ') ?? 'BUNNY_API_KEY, BUNNY_LIBRARY_ID'}</code> (server-side env only) to enable. Supported video-platform links keep working meanwhile — no upload is faked.
                       </p>
                     </div>
                   ) : (
@@ -1295,8 +1290,8 @@ export default function AdminWebsiteFeatures({ initialCreate, initialTab }: { in
                 <div className="h-16 w-28 shrink-0 overflow-hidden rounded-lg border bg-muted">
                   {form.thumbnailUrl ? (
                     <img src={form.thumbnailUrl} alt="" className="h-full w-full object-cover" />
-                  ) : ytPreview ? (
-                    <img src={ytPreview.thumbnailUrl} alt="" className="h-full w-full object-cover opacity-70" />
+                  ) : ytPreview?.provider === 'youtube' ? (
+                    <img src={`https://i.ytimg.com/vi/${ytPreview.videoId}/hqdefault.jpg`} alt="" className="h-full w-full object-cover opacity-70" />
                   ) : null}
                 </div>
                 <div className="flex flex-col gap-1.5">
@@ -1307,12 +1302,12 @@ export default function AdminWebsiteFeatures({ initialCreate, initialTab }: { in
                     </Button>
                     {form.thumbnailUrl && (
                       <Button type="button" variant="ghost" size="sm" onClick={() => setForm((f) => ({ ...f, thumbnailUrl: '' }))}>
-                        Use YouTube&apos;s
+                        Use provider thumbnail
                       </Button>
                     )}
                   </div>
                   <p className="text-[11px] text-muted-foreground">
-                    {form.thumbnailUrl ? 'Custom thumbnail in use.' : 'Defaults to the official YouTube thumbnail.'}
+                    {form.thumbnailUrl ? 'Custom thumbnail in use.' : 'Use a custom thumbnail for other providers, or provider artwork when available.'}
                   </p>
                 </div>
               </div>
@@ -1465,7 +1460,7 @@ export default function AdminWebsiteFeatures({ initialCreate, initialTab }: { in
         <DialogContent className="max-w-sm">
           <DialogHeader>
             <DialogTitle>Delete this tutorial?</DialogTitle>
-            <DialogDescription>It is removed from the library. The source video itself (YouTube or hosted) is untouched.</DialogDescription>
+            <DialogDescription>It is removed from the library. The source video itself (external provider or hosted) is untouched.</DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2">
             <Button variant="outline" onClick={() => setDeleteVideoSlug(null)}>Cancel</Button>
@@ -1699,7 +1694,7 @@ function HealthSection() {
         <p className="text-xs text-muted-foreground">
           {data.hostedConfigured
             ? `Hosted provider: ${data.provider} (configured). Health states come from real provider responses.`
-            : 'Hosted video is off — YouTube tutorials are checked through YouTube’s oEmbed endpoint. A failed network probe never marks a video broken (verify manually).'}
+            : 'Hosted video is off — YouTube tutorials use YouTube’s oEmbed check. Other provider links use the shared resolver and provider-side playback rules. A failed probe never marks a video broken automatically.'}
         </p>
       )}
       {loading ? (

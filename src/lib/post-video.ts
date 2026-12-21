@@ -13,6 +13,9 @@ import { parseSocialVideo, type SocialVideo } from './social-video'
 
 export type PostVideoLink = {
   provider: SocialVideo['provider']
+  platformName?: string
+  mode?: SocialVideo['mode']
+  aspectRatio?: SocialVideo['aspectRatio']
   url: string
   embedUrl: string
   videoId: string
@@ -30,10 +33,13 @@ export async function setPostVideoLink(
     return null
   }
   const parsed = parseSocialVideo(rawUrl)
-  if (!parsed) throw new Error('Unsupported video link. Use YouTube, Facebook, Instagram or Vimeo.')
+  if (!parsed) throw new Error('Unsupported video link. Use a direct MP4/WebM/OGG file or a link from one of the 100+ supported video platforms.')
   const thumb = thumbnailUrl && /^https?:\/\//i.test(thumbnailUrl) ? thumbnailUrl.slice(0, 2000) : null
   const record: PostVideoLink = {
     provider: parsed.provider,
+    platformName: parsed.platformName,
+    mode: parsed.mode,
+    aspectRatio: parsed.aspectRatio,
     url: parsed.url,
     embedUrl: parsed.embedUrl,
     videoId: parsed.videoId,

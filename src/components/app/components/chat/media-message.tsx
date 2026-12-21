@@ -77,7 +77,7 @@ function VideoAttachment({ attachment }: { attachment: DmAttachmentDTO }) {
       controls
       preload="metadata"
       playsInline
-      className="block h-auto max-h-80 w-auto max-w-full rounded-xl bg-black object-contain"
+      className="mx-auto block h-auto max-h-[78svh] w-full max-w-full rounded-xl bg-black object-contain"
       aria-label={`Video: ${attachment.fileName}`}
     />
   )

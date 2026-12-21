@@ -44,8 +44,28 @@ export async function GET(req: NextRequest) {
       if (isLikelyVimeoUrl(url)) {
         throw new ApiError(400, "This looks like a Vimeo link, but the video ID could not be read. Use a link like vimeo.com/123456789.");
       }
-      // Direct files / uploads: the <video> element reports its own intrinsic
-      // ratio at play time — nothing to detect up front.
+      // Direct files / uploads and all other providers use the shared resolver.
+      // Only YouTube/Vimeo need a remote metadata probe; their own/player file
+      // dimensions are preserved by the responsive player where available.
+      if (parsed.kind === "platform") {
+        const mode = parsed.source.mode;
+        const fallbackRatio = parsed.source.aspectRatio === "9:16" ? "9:16" : "16:9";
+        return ok({
+          provider: parsed.source.platformName,
+          videoId: parsed.source.videoId,
+          width: 0,
+          height: 0,
+          ratioLabel: parsed.source.aspectRatio === "auto" ? "auto (provider/player controlled)" : parsed.source.aspectRatio,
+          orientation: parsed.source.aspectRatio === "9:16" ? "portrait" : "unknown",
+          source: "" as DetectionSource,
+          sourceLabel: mode === "file" ? "Direct video file — the player preserves its intrinsic dimensions." : mode === "iframe" ? `${parsed.source.platformName} official player — playback depends on provider permissions.` : `${parsed.source.platformName} — opens at the original provider because no stable public embed is available for this URL.`,
+          title: "",
+          author: "",
+          embeddable: mode === "iframe",
+          note: mode === "external" ? "This provider/link requires the original website or app." : "The provider may still restrict private, deleted, login-only, or region-limited videos.",
+          fallbackRatio,
+        });
+      }
       return ok({
         provider: parsed.kind === "file" ? "file" : "external",
         videoId: "",
@@ -54,8 +74,7 @@ export async function GET(req: NextRequest) {
         ratioLabel: "auto (detected at play time)",
         orientation: "unknown",
         source: "" as DetectionSource,
-        sourceLabel:
-          "Direct video files keep their intrinsic aspect ratio automatically — the player reads it from the file itself.",
+        sourceLabel: "Direct video files keep their intrinsic aspect ratio automatically — the player reads it from the file itself.",
         title: "",
         author: "",
         embeddable: null,

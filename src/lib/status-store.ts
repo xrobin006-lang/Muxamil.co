@@ -1,7 +1,8 @@
 import { KV, kvReady, kvRead, kvList, kvWrite, kvDelete, kvDeletePrefix, viewerKey, viewerHashToKey } from './feature-store'
 import { supabase, freshId, nowIso } from '@/lib/supabase'
 import { rateLimit } from '@/lib/rate-limit'
-import { parseYouTubeUrl, sanitizeExternalLink } from '@/lib/youtube'
+import { sanitizeExternalLink } from '@/lib/youtube'
+import { parseSocialVideo } from '@/lib/social-video'
 import { emitRealtime } from '@/lib/realtime'
 
 /** Broadcast a status event so connected dashboards refresh the row (spec
@@ -244,9 +245,9 @@ export function buildStatusItem(userId: string, input: PublishStatusInput, now =
       }
     }
     case 'youtube': {
-      const parsed = parseYouTubeUrl(input.youtubeUrl ?? '')
-      if (!parsed) return { ok: false, error: 'Enter a valid YouTube video link (watch, youtu.be, embed or shorts).' }
-      return { ok: true, item: { ...base, kind: 'youtube', youtubeUrl: parsed.watchUrl } }
+      const parsed = parseSocialVideo(input.youtubeUrl ?? '')
+      if (!parsed) return { ok: false, error: 'Enter a valid video link from one of the supported platforms.' }
+      return { ok: true, item: { ...base, kind: 'youtube', youtubeUrl: parsed.url } }
     }
     case 'text': {
       const text = (input.text ?? '').trim()

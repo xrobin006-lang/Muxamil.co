@@ -69,7 +69,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { apiGet, apiJson, apiUpload } from '@/lib/api-client'
-import { parseSocialVideo, SOCIAL_VIDEO_LABELS } from '@/lib/social-video'
+import { getSocialVideoLabel, parseSocialVideo } from '@/lib/social-video'
 import { useAppStore } from '@/stores/app-store'
 import { useSocketEvent } from '@/hooks/use-realtime'
 import type { CategoryDTO, PostDTO } from '@/lib/types'
@@ -991,13 +991,13 @@ export default function AdminPosts() {
                 inputMode="url"
                 value={videoLinkUrl}
                 onChange={(e) => setVideoLinkUrl(e.target.value)}
-                placeholder="YouTube, Facebook, Instagram or Vimeo video URL"
+                placeholder="Paste a video URL from 100+ platforms (YouTube, Facebook, TikTok, Vimeo, etc.)"
                 dir="ltr"
                 aria-invalid={videoLinkUrl.trim().length > 0 && !parseSocialVideo(videoLinkUrl)}
               />
               {videoLinkUrl.trim() && !parseSocialVideo(videoLinkUrl) && (
                 <p className="text-xs text-destructive" role="alert">
-                  Unsupported video link — use YouTube, Facebook, Instagram or Vimeo.
+                  Unsupported URL. Use a direct MP4/WebM/OGG file or a link from one of the 100+ supported platforms.
                 </p>
               )}
               {(() => {
@@ -1029,9 +1029,9 @@ export default function AdminPosts() {
                     </div>
                     <div className="min-w-0 text-xs">
                       <p className="font-semibold text-emerald-600 dark:text-emerald-400">
-                        Valid {SOCIAL_VIDEO_LABELS[parsed.provider]} link ✓
+                        Valid {getSocialVideoLabel(parsed.provider, parsed.platformName)} link ✓
                       </p>
-                      <p className="mt-0.5 text-muted-foreground">Preview appears inside the post; plays via the official {SOCIAL_VIDEO_LABELS[parsed.provider]} player.</p>
+                      <p className="mt-0.5 text-muted-foreground">{parsed.mode === 'iframe' ? `Plays with the official ${getSocialVideoLabel(parsed.provider, parsed.platformName)} player when the video is public and embedding is allowed.` : parsed.mode === 'file' ? 'Plays with the responsive Muxamil video player.' : `Link is supported; members open the original ${getSocialVideoLabel(parsed.provider, parsed.platformName)} video because this provider does not expose a compatible public embed.`}</p>
                       <Input
                         value={videoLinkThumb}
                         onChange={(e) => setVideoLinkThumb(e.target.value)}

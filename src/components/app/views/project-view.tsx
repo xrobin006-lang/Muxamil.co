@@ -20,29 +20,10 @@ import { apiGet } from '@/lib/api-client'
 import { useAppStore } from '@/stores/app-store'
 import type { ProjectDTO } from '@/lib/types'
 import { EmptyState } from '../components/empty-state'
+import { parseSocialVideo } from '@/lib/social-video'
+import { SocialVideoEmbed } from '../components/social-video-embed'
 
 type ProjectResponse = { project: ProjectDTO }
-
-/** Extract a YouTube video id from the common URL shapes (null otherwise). */
-function youtubeId(url: string): string | null {
-  try {
-    const u = new URL(url)
-    const host = u.hostname.replace(/^(www|m)\./, '')
-    if (host === 'youtu.be') {
-      const id = u.pathname.slice(1)
-      return /^[\w-]{6,15}$/.test(id) ? id : null
-    }
-    if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
-      const v = u.searchParams.get('v')
-      if (v && /^[\w-]{6,15}$/.test(v)) return v
-      const m = u.pathname.match(/^\/(embed|shorts|live)\/([\w-]{6,15})/)
-      return m?.[2] ?? null
-    }
-    return null
-  } catch {
-    return null
-  }
-}
 
 /** Short display host for external links (no scheme, no clutter). */
 function displayHost(url: string): string {
@@ -66,7 +47,7 @@ function SectionHeading({ id, children }: { id: string; children: React.ReactNod
 
 /**
  * Dedicated project detail page: banner, overlapping logo, name, description,
- * website/video actions, detailed overview, safe YouTube embed (click to play)
+ * website/video actions, detailed overview, shared safe video player (click to play)
  * and additional links. Only sections with actual content are rendered.
  */
 export default function ProjectView({ projectSlug }: { projectSlug: string }) {
@@ -79,10 +60,6 @@ export default function ProjectView({ projectSlug }: { projectSlug: string }) {
   const [failed, setFailed] = useState(false)
   /** Banner fades in smoothly once its bytes are painted. */
   const [bannerLoaded, setBannerLoaded] = useState(false)
-  /** YouTube facade → iframe swap (nothing heavy loads until the user clicks). */
-  const [videoPlaying, setVideoPlaying] = useState(false)
-  /** A deleted/private YouTube poster must not leave a broken-image icon. */
-  const [failedVideoPoster, setFailedVideoPoster] = useState<string | null>(null)
 
   const videoSectionRef = useRef<HTMLElement | null>(null)
 
@@ -94,8 +71,6 @@ export default function ProjectView({ projectSlug }: { projectSlug: string }) {
     setLoading(true)
     setFailed(false)
     setNotFound(false)
-    setVideoPlaying(false)
-    setFailedVideoPoster(null)
     try {
       const data = await apiGet<ProjectResponse>(
         `/api/projects/${encodeURIComponent(projectSlug)}`,
@@ -186,7 +161,7 @@ export default function ProjectView({ projectSlug }: { projectSlug: string }) {
     )
   }
 
-  const yt = project.videoUrl ? youtubeId(project.videoUrl) : null
+  const projectVideo = project.videoUrl ? parseSocialVideo(project.videoUrl) : null
 
   // ---- Project page ----------------------------------------------------------
   return (
@@ -303,30 +278,12 @@ export default function ProjectView({ projectSlug }: { projectSlug: string }) {
                   </a>
                 </Button>
               )}
-              {project.videoUrl &&
-                (yt ? (
-                  <Button
-                    variant="outline"
-                    onClick={scrollToVideo}
-                    aria-label={`Watch the ${project.name} video`}
-                  >
-                    <PlayCircle className="mr-1.5 h-4 w-4" aria-hidden="true" />
-                    Watch Video
-                  </Button>
-                ) : (
-                  <Button asChild variant="outline">
-                    <a
-                      href={project.videoUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label={`Watch the ${project.name} video (opens in a new tab)`}
-                    >
-                      <PlayCircle className="mr-1.5 h-4 w-4" aria-hidden="true" />
-                      Watch Video
-                      <ExternalLink className="ml-1.5 h-3 w-3 text-muted-foreground" aria-hidden="true" />
-                    </a>
-                  </Button>
-                ))}
+              {project.videoUrl && (
+                <Button variant="outline" onClick={scrollToVideo} aria-label={`Watch the ${project.name} video`}>
+                  <PlayCircle className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                  Watch Video
+                </Button>
+              )}
             </div>
           )}
         </div>
@@ -347,67 +304,15 @@ export default function ProjectView({ projectSlug }: { projectSlug: string }) {
         </section>
       )}
 
-      {/* Video — click-to-play YouTube embed, or a clean external link */}
+      {/* Video — shared provider resolver/player across the entire platform. */}
       {project.videoUrl && (
-        <section
-          ref={videoSectionRef}
-          aria-labelledby="project-video"
-          className="space-y-3 rise-in"
-          style={{ animationDelay: '150ms' }}
-        >
+        <section ref={videoSectionRef} aria-labelledby="project-video" className="space-y-3 rise-in" style={{ animationDelay: '150ms' }}>
           <SectionHeading id="project-video">Video</SectionHeading>
-          {yt ? (
-            <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
-              {videoPlaying ? (
-                <div className="relative isolate aspect-video w-full min-w-0 overflow-hidden">
-                  <iframe
-                    src={`https://www.youtube-nocookie.com/embed/${yt}?autoplay=1&rel=0`}
-                    title={`${project.name} video`}
-                    className="absolute inset-0 block h-full w-full border-0"
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                    allowFullScreen
-                    referrerPolicy="strict-origin-when-cross-origin"
-                  />
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setVideoPlaying(true)}
-                  aria-label={`Play the ${project.name} video`}
-                  className="group relative block aspect-video w-full bg-black/90"
-                >
-                  {failedVideoPoster !== yt ? (
-                    <img
-                      src={`https://i.ytimg.com/vi/${yt}/hqdefault.jpg`}
-                      alt=""
-                      loading="lazy"
-                      className="h-full w-full object-cover opacity-90 transition-opacity group-hover:opacity-100"
-                      onError={() => setFailedVideoPoster(yt)}
-                    />
-                  ) : (
-                    <span className="absolute inset-0 bg-gradient-to-br from-violet-950 via-slate-950 to-fuchsia-950" aria-hidden="true" />
-                  )}
-                  <span
-                    className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-black/20"
-                    aria-hidden="true"
-                  />
-                  <span className="absolute inset-0 flex items-center justify-center">
-                    <span className="flex h-16 w-16 items-center justify-center rounded-full bg-white/95 shadow-xl transition-transform duration-200 group-hover:scale-110">
-                      <Play className="ml-1 h-7 w-7 text-neutral-900" aria-hidden="true" />
-                    </span>
-                  </span>
-                </button>
-              )}
-            </div>
+          {projectVideo ? (
+            <SocialVideoEmbed video={{ ...projectVideo, thumbnailUrl: null }} className="w-full" />
           ) : (
             <div className="rounded-2xl border bg-card p-4 shadow-sm">
-              <a
-                href={project.videoUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-medium transition-colors hover:bg-accent"
-                aria-label={`Watch the ${project.name} video (opens in a new tab)`}
-              >
+              <a href={project.videoUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-medium transition-colors hover:bg-accent">
                 <PlayCircle className="h-4 w-4 text-primary" aria-hidden="true" />
                 Watch on {displayHost(project.videoUrl)}
                 <ExternalLink className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />

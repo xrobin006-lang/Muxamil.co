@@ -25,13 +25,14 @@ import { apiJson } from '@/lib/api-client'
 import { timeAgo } from '@/lib/pkt'
 import { cn } from '@/lib/utils'
 import type { StatusGroupDTO, StatusItemDTO, StatusViewerDTO } from '@/lib/types'
-import { parseYouTubeUrl } from '@/lib/youtube'
+import { parseSocialVideo } from '@/lib/social-video'
+import { SocialVideoEmbed } from './social-video-embed'
 
 /**
  * Full-screen WhatsApp-style status viewer (spec §4.5).
  *
  * Features: progress indicators per item, automatic advance (images/text
- * 5s, videos follow their own duration, YouTube items wait for the user —
+ * 5s, videos follow their own duration, linked provider videos wait for the user —
  * never auto-skipped in a way that blocks the player controls), pause /
  * resume, prev / next navigation, mute toggle, caption display, viewer list
  * for the owner/admin. Fully responsive + keyboard accessible.
@@ -181,7 +182,7 @@ export function StatusViewer({ groups, startGroupIndex, startItem = 0, open, onC
     else void el.play().catch(() => {})
   }, [paused, itemIndex, groupIndex])
 
-  const youtube = useMemo(() => (item?.kind === 'youtube' && item.youtubeUrl ? parseYouTubeUrl(item.youtubeUrl) : null), [item])
+  const linkedVideo = useMemo(() => (item?.kind === 'youtube' && item.youtubeUrl ? parseSocialVideo(item.youtubeUrl) : null), [item])
 
   if (!group || !item) return null
 
@@ -283,15 +284,19 @@ export function StatusViewer({ groups, startGroupIndex, startItem = 0, open, onC
           </div>
         </div>
 
-        {/* Tap zones (prev/next) — invisible, cover left/right thirds */}
-        <div className="absolute inset-y-0 left-0 z-20 w-1/3" onClick={prev} aria-hidden="true" />
-        <div className="absolute inset-y-0 right-0 z-20 w-1/3" onClick={next} aria-hidden="true" />
-        {/* Center pause zone */}
-        <div
-          className="absolute inset-y-0 left-1/3 right-1/3 z-10"
-          onClick={() => setPaused((p) => !p)}
-          aria-hidden="true"
-        />
+        {/* Tap navigation overlays are disabled for linked video embeds so
+            provider controls (play, seek, volume, fullscreen) remain clickable. */}
+        {item.kind !== 'youtube' && (
+          <>
+            <div className="absolute inset-y-0 left-0 z-20 w-1/3" onClick={prev} aria-hidden="true" />
+            <div className="absolute inset-y-0 right-0 z-20 w-1/3" onClick={next} aria-hidden="true" />
+            <div
+              className="absolute inset-y-0 left-1/3 right-1/3 z-10"
+              onClick={() => setPaused((p) => !p)}
+              aria-hidden="true"
+            />
+          </>
+        )}
 
         {/* Media stage */}
         <div className="relative flex h-[100dvh] w-full items-center justify-center bg-black sm:h-[80vh] sm:max-w-2xl sm:rounded-2xl">
@@ -322,17 +327,9 @@ export function StatusViewer({ groups, startGroupIndex, startItem = 0, open, onC
             />
           )}
 
-          {item.kind === 'youtube' && youtube && (
-            <div className="relative isolate aspect-video w-full min-w-0 overflow-hidden">
-              <iframe
-                key={item.id}
-                src={`${youtube.embedUrl}${muted ? '&mute=1' : ''}`}
-                title={item.caption || 'YouTube status'}
-                className="absolute inset-0 block h-full w-full border-0"
-                allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                allowFullScreen
-                referrerPolicy="strict-origin-when-cross-origin"
-              />
+          {item.kind === 'youtube' && linkedVideo && (
+            <div className="flex max-h-full w-full items-center justify-center px-2">
+              <SocialVideoEmbed key={item.id} video={{ ...linkedVideo, thumbnailUrl: null }} className="max-h-[78svh] w-full" />
             </div>
           )}
 

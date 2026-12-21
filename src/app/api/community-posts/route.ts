@@ -117,6 +117,7 @@ export async function POST(req: NextRequest) {
       communityId: community.id,
       title: parsed.data.title,
       content: parsed.data.content,
+      linkUrl,
       status,
       rejectionReason: null,
       reviewedAt: null,

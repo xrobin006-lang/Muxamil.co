@@ -1,16 +1,17 @@
 import { KV, kvRead, kvList, kvWrite, kvDelete } from './feature-store'
 import { freshId, nowIso } from '@/lib/supabase'
 import { parseYouTubeUrl } from '@/lib/youtube'
+import { parseSocialVideo } from '@/lib/social-video'
 import { normalizeSource, type TutorialSource } from '@/lib/video-hosting'
 
 /**
  * Website Features & Video Learning Hub domain store.
  *
  * Hybrid video model (spec §8): every tutorial has ONE active source — a
- * YouTube link (default) or a directly-hosted provider video (Bunny Stream /
- * Cloudflare Stream via the admin upload flow). Legacy `youtubeUrl`/`videoId`
- * fields are kept authoritative for YouTube so ALL existing records keep
- * working unchanged; `source` is additive and normalized at read time.
+ * YouTube link, another recognized video-platform URL, a direct media file,
+ * or a directly-hosted provider video (Bunny Stream / Cloudflare Stream).
+ * Legacy `youtubeUrl`/`videoId` fields remain for backward compatibility;
+ * `source` is additive and normalized at read time.
  *
  * Artwork model (spec §5.5): `artworkIcon` (admin-selected icon key),
  * `artworkUrl` (admin-uploaded custom image). Priority at render time:
@@ -260,13 +261,14 @@ export async function buildWfVideo(
   const src = normalizeSource(input.source)
   const youtubeInput = input.youtubeUrl ?? ''
   const parsed = parseYouTubeUrl(youtubeInput)
-  if (!src && !parsed) {
-    return { ok: false, error: 'Enter a valid YouTube link (watch, youtu.be, embed or shorts URL) or attach a hosted video source.' }
+  const parsedPlatform = parseSocialVideo(youtubeInput)
+  if (!src && !parsed && !parsedPlatform) {
+    return { ok: false, error: 'Enter a video URL from one of the supported platforms or attach a hosted video source.' }
   }
-  // Hosted source + pasted YouTube URL → the URL wins only if it is valid and
-  // NEW; an empty URL on a hosted tutorial keeps the hosted source active.
+  // A newly pasted supported platform URL takes precedence over a previous
+  // hosted or external source; an empty URL keeps the existing source active.
   if (src && parsed) {
-    // both present: prefer YouTube (admin's latest intent), revalidated above
+    // Both present: prefer the newly validated YouTube URL (legacy behavior).
   }
 
   const shortDescription = (input.shortDescription ?? '').trim().slice(0, MAX_SHORT)
@@ -354,11 +356,13 @@ export async function buildWfVideo(
   // backward-compatible with every existing reader.
   const status: WfVideo['status'] = input.status === 'draft' ? 'draft' : 'published'
 
-  // Legacy YouTube fields: authoritative when the active source is YouTube;
-  // for hosted-source records they carry the previous YouTube value (or blank
-  // for brand-new hosted uploads) — normalizeSourceAtRead resolves the truth.
-  const legacyYoutubeUrl = parsed ? parsed.watchUrl : (src?.kind === 'youtube' ? (src as { watchUrl: string }).watchUrl : (existing?.youtubeUrl ?? ''))
-  const legacyVideoId = parsed ? parsed.videoId : (src?.kind === 'youtube' ? (src as { videoId: string }).videoId : (existing?.videoId ?? ''))
+  // Legacy URL/ID fields remain populated from the active link where possible;
+  // the additive `source` object stores the provider mode and embed URL.
+  const externalSource = parsedPlatform && parsedPlatform.provider !== 'youtube'
+    ? { kind: 'external' as const, provider: parsedPlatform.provider, platformName: parsedPlatform.platformName, mode: parsedPlatform.mode, url: parsedPlatform.url, embedUrl: parsedPlatform.embedUrl, videoId: parsedPlatform.videoId, aspectRatio: parsedPlatform.aspectRatio }
+    : null
+  const legacyYoutubeUrl = parsed?.watchUrl ?? parsedPlatform?.url ?? (src?.kind === 'youtube' ? src.watchUrl : (existing?.youtubeUrl ?? ''))
+  const legacyVideoId = parsed?.videoId ?? parsedPlatform?.videoId ?? (src?.kind === 'youtube' ? src.videoId : (existing?.videoId ?? ''))
 
   return {
     ok: true,
@@ -384,7 +388,7 @@ export async function buildWfVideo(
       createdAt: existing?.createdAt ?? now,
       updatedAt: now,
       // v1.3 additive:
-      source: src ?? (parsed ? { kind: 'youtube', videoId: parsed.videoId, watchUrl: parsed.watchUrl } : (existing?.source ?? null)),
+      source: parsed ? { kind: 'youtube', videoId: parsed.videoId, watchUrl: parsed.watchUrl } : (externalSource ?? src ?? (existing?.source ?? null)),
       artworkIcon,
       artworkUrl,
       featureName,
@@ -456,6 +460,10 @@ export function activeSourceOf(v: WfVideo): TutorialSource | null {
   if (explicit) return explicit
   const legacy = parseYouTubeUrl(v.youtubeUrl || '')
   if (legacy) return { kind: 'youtube', videoId: legacy.videoId, watchUrl: legacy.watchUrl }
+  const platform = parseSocialVideo(v.youtubeUrl || '')
+  if (platform && platform.provider !== 'youtube') {
+    return { kind: 'external', provider: platform.provider, platformName: platform.platformName, mode: platform.mode, url: platform.url, embedUrl: platform.embedUrl, videoId: platform.videoId, aspectRatio: platform.aspectRatio }
+  }
   if (v.videoId && /^[A-Za-z0-9_-]{11}$/.test(v.videoId)) {
     return { kind: 'youtube', videoId: v.videoId, watchUrl: `https://www.youtube.com/watch?v=${v.videoId}` }
   }

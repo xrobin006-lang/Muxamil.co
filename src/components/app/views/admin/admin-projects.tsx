@@ -50,6 +50,8 @@ import { cn } from '@/lib/utils'
 import { EmptyState } from '../../components/empty-state'
 import { useAppStore } from '@/stores/app-store'
 import type { AdminProjectDTO } from '@/lib/types'
+import { parseSocialVideo } from '@/lib/social-video'
+import { SocialVideoEmbed } from '@/components/app/components/social-video-embed'
 
 type ProjectsResponse = { projects: AdminProjectDTO[] }
 
@@ -801,13 +803,25 @@ export default function AdminProjects() {
                 id="project-video"
                 value={videoUrl}
                 onChange={(e) => setVideoUrl(e.target.value)}
-                placeholder="https://www.youtube.com/watch?v=…"
+                placeholder="Paste a video link (YouTube, Facebook, TikTok, Vimeo, etc.)"
                 dir="ltr"
                 inputMode="url"
               />
               <p className="text-xs text-muted-foreground">
-                YouTube links are embedded on the project page; other video URLs open externally.
+                Paste a video URL from 100+ recognized platforms or a direct MP4/WebM/MOV file. Public embeds play here when the provider permits; restricted links open at the original provider.
               </p>
+              {videoUrl.trim() && (() => {
+                const parsed = parseSocialVideo(videoUrl)
+                if (!parsed) return <p className="text-xs text-destructive" role="alert">Unsupported video URL. Use a recognized provider URL or direct video file.</p>
+                return (
+                  <div className="space-y-2 rounded-xl border p-3">
+                    <p className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                      {parsed.platformName} link recognized{parsed.mode === 'external' ? ' — opens at source' : parsed.mode === 'file' ? ' — direct video playback' : ' — inline player available'}.
+                    </p>
+                    <SocialVideoEmbed video={{ ...parsed, thumbnailUrl: null }} className="w-full" />
+                  </div>
+                )
+              })()}
             </div>
 
             {/* Additional links */}

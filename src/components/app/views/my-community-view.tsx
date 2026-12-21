@@ -47,6 +47,8 @@ import { cn } from '@/lib/utils'
 import { UserAvatar } from '../components/user-avatar'
 import { EmptyState } from '../components/empty-state'
 import { PostCard } from '../components/post-card'
+import { parseSocialVideo } from '@/lib/social-video'
+import { SocialVideoEmbed } from '../components/social-video-embed'
 import { StatusBadge } from '../components/status-badge'
 
 type GetResponse = {
@@ -930,10 +932,22 @@ export default function MyCommunityView() {
               inputMode="url"
               value={draftLink}
               onChange={(e) => setDraftLink(e.target.value)}
-              placeholder="https://example.com/article"
+              placeholder="Paste an article or video URL (YouTube, Facebook, TikTok, etc.)"
               dir="ltr"
               disabled={!community.isActive}
             />
+            {draftLink.trim() && (() => {
+              const parsed = parseSocialVideo(draftLink)
+              if (!parsed) return null
+              return (
+                <div className="space-y-2 rounded-xl border p-3">
+                  <p className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                    {parsed.platformName} video link recognized{parsed.mode === 'external' ? ' — opens at provider' : parsed.mode === 'file' ? ' — direct playback' : ' — inline player available'}.
+                  </p>
+                  <SocialVideoEmbed video={{ ...parsed, thumbnailUrl: null }} className="w-full" />
+                </div>
+              )
+            })()}
           </div>
           <AttachmentComposer
             key={composerKey}

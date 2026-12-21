@@ -6,6 +6,8 @@ import { Button } from '@/components/ui/button'
 import type { AttachmentDTO } from '@/lib/types'
 import { Lightbox } from './lightbox'
 import { cn } from '@/lib/utils'
+import { parseSocialVideo } from '@/lib/social-video'
+import { SocialVideoEmbed } from './social-video-embed'
 
 function formatBytes(bytes: number): string {
   if (!bytes) return ''
@@ -97,7 +99,7 @@ export function MediaRenderer({
                   controls
                   playsInline
                   preload="metadata"
-                  className="block aspect-video w-full max-w-full bg-black object-contain"
+                  className="mx-auto block h-auto max-h-[78svh] w-full max-w-full bg-black object-contain"
                   aria-label={`Video: ${a.fileName}`}
                 >
                   <source src={a.url || ''} type={a.mimeType || undefined} />
@@ -200,6 +202,10 @@ export function MediaRenderer({
             )
           case 'link': {
             const href = a.linkUrl || ''
+            const video = href ? parseSocialVideo(href) : null
+            if (video) {
+              return <SocialVideoEmbed key={a.id} video={{ ...video, thumbnailUrl: null }} className="w-full" />
+            }
             return (
               <a
                 key={a.id}

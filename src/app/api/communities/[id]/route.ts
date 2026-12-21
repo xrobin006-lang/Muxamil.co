@@ -79,6 +79,7 @@ type CommunityPostRow = {
   community_id: string
   title: string | null
   content: string | null
+  link_url: string | null
   status: string | null
   admin_note: string | null
   reviewed_at: string | null
@@ -93,6 +94,7 @@ function communityPostOut(p: CommunityPostRow): CommunityPostDTO {
     communityId: p.community_id,
     title: p.title || '',
     content: p.content || '',
+    linkUrl: p.link_url ?? null,
     status: p.status === 'approved' || p.status === 'rejected' ? p.status : 'pending',
     rejectionReason: p.admin_note ?? null,
     reviewedAt: p.reviewed_at ?? null,
@@ -103,7 +105,7 @@ function communityPostOut(p: CommunityPostRow): CommunityPostDTO {
 }
 
 const COMMUNITY_POST_SELECT =
-  'id,community_id,title,content,status,admin_note,reviewed_at,created_at,updated_at,' +
+  'id,community_id,title,content,link_url,status,admin_note,reviewed_at,created_at,updated_at,' +
   'mux_community_post_attachments(id,file_name,file_url,file_type,mime_type,file_size,sort_order)'
 
 /**

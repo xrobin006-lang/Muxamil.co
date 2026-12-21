@@ -250,14 +250,14 @@ export function DmBubble({
                 </div>
               )}
               {message.content && (
-                <p className="text-sm leading-relaxed">
+                <div className="text-sm leading-relaxed">
                   <MessageText
                     text={message.content}
                     onOpenProfile={onOpenProfile}
                     linkPreview={linkPreview}
                     linkPreviewOwn={isOwn}
                   />
-                </p>
+                </div>
               )}
             </>
           )}

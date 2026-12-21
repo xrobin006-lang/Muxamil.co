@@ -12,7 +12,6 @@ import {
   Trash2,
   Upload,
   Video,
-  Youtube,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -27,7 +26,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { apiUpload, apiJson } from '@/lib/api-client'
-import { parseYouTubeUrl } from '@/lib/youtube'
+import { parseSocialVideo, getSocialVideoLabel } from '@/lib/social-video'
+import { SocialVideoEmbed } from './social-video-embed'
 import { cn } from '@/lib/utils'
 import type { StatusKindDTO } from '@/lib/types'
 
@@ -36,7 +36,7 @@ import type { StatusKindDTO } from '@/lib/types'
  * permitted members. Five sources:
  *   A. Device gallery upload (image / video) — via /api/upload post-media
  *   B. Existing platform media (typed-in storage URL validated server-side)
- *   C. YouTube link
+ *   C. Video-platform link
  *   D. Text status (bg + alignment)
  *   E. External link
  * Plus caption, visibility, and optional custom expiry (default 24h).
@@ -71,7 +71,7 @@ export function StatusPublisher({
   const [galleryUrl, setGalleryUrl] = useState('')
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
-  // YouTube state
+  // External video-platform URL state (stored in the legacy youtubeUrl field for backwards compatibility).
   const [youtubeUrl, setYoutubeUrl] = useState('')
 
   // Text state
@@ -90,14 +90,8 @@ export function StatusPublisher({
   // dialog conditionally ({open && <StatusPublisher …/>}), so state is fresh
   // on each open.
 
-  // Live YouTube preview (derived — recomputed on render, no effect).
-  const ytPreview =
-    kind !== 'youtube'
-      ? null
-      : (() => {
-          const parsed = parseYouTubeUrl(youtubeUrl)
-          return parsed ? parsed.thumbnailUrl : youtubeUrl.trim() ? 'invalid' : null
-        })()
+  // Shared video-platform resolver preview.
+  const ytPreview = kind === 'youtube' && youtubeUrl.trim() ? parseSocialVideo(youtubeUrl) : null
 
   const onPickFile = async (fileList: FileList | null) => {
     const file = fileList?.[0]
@@ -128,7 +122,7 @@ export function StatusPublisher({
     kind === 'image' || kind === 'video'
       ? mediaUrl.startsWith('http') || /^https?:\/\//.test(galleryUrl.trim())
       : kind === 'youtube'
-        ? !!parseYouTubeUrl(youtubeUrl)
+        ? !!parseSocialVideo(youtubeUrl)
         : kind === 'text'
           ? text.trim().length > 0 && text.trim().length <= 700
           : /^https?:\/\//.test(linkUrl.trim())
@@ -177,7 +171,7 @@ export function StatusPublisher({
   const KIND_TABS: Array<{ id: Kind; label: string; icon: typeof ImageIcon }> = [
     { id: 'image', label: 'Photo', icon: ImageIcon },
     { id: 'video', label: 'Video', icon: Video },
-    { id: 'youtube', label: 'YouTube', icon: Youtube },
+    { id: 'youtube', label: 'Video Link', icon: Video },
     { id: 'text', label: 'Text', icon: Type },
     { id: 'link', label: 'Link', icon: Link2 },
   ]
@@ -298,34 +292,26 @@ export function StatusPublisher({
         {kind === 'youtube' && (
           <div className="space-y-3">
             <div className="space-y-1.5">
-              <Label htmlFor="status-yt">YouTube link</Label>
+              <Label htmlFor="status-video-link">Video platform link</Label>
               <Input
-                id="status-yt"
+                id="status-video-link"
                 value={youtubeUrl}
                 onChange={(e) => setYoutubeUrl(e.target.value)}
-                placeholder="https://www.youtube.com/watch?v=… or https://youtu.be/…"
+                placeholder="Paste a video link from YouTube, Facebook, TikTok, Instagram, Vimeo, etc."
                 dir="ltr"
               />
-              {youtubeUrl.trim() && ytPreview === 'invalid' && (
-                <p className="text-xs text-destructive">
-                  Not a valid YouTube link. Supported: watch?v=, youtu.be, /embed/, /shorts/.
-                </p>
+              {youtubeUrl.trim() && !ytPreview && (
+                <p className="text-xs text-destructive">This video URL is not recognized. Use a direct MP4/WebM file or a supported video-platform link.</p>
               )}
             </div>
-            {ytPreview && ytPreview !== 'invalid' && (
-              <div className="overflow-hidden rounded-xl border">
-                <div className="relative aspect-video bg-black">
-                  { }
-                  <img src={ytPreview} alt="YouTube preview" className="h-full w-full object-cover opacity-90" />
-                  <span className="absolute inset-0 flex items-center justify-center">
-                    <span className="flex h-12 w-12 items-center justify-center rounded-full bg-red-600 text-white shadow-lg">
-                      <Youtube className="h-6 w-6" aria-hidden="true" />
-                    </span>
-                  </span>
+            {ytPreview && (
+              <div className="space-y-2 overflow-hidden rounded-xl border p-2.5">
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <Video className="h-4 w-4" aria-hidden="true" />
+                  Recognized: {getSocialVideoLabel(ytPreview.provider, ytPreview.platformName)}
+                  {ytPreview.mode === 'external' ? ' · Opens on provider' : ' · Plays inside Muxamil when embedding is allowed'}
                 </div>
-                <p className="bg-muted px-3 py-2 text-xs text-muted-foreground">
-                  Plays inside the Muxamil status viewer via the official YouTube player.
-                </p>
+                <SocialVideoEmbed video={{ ...ytPreview, thumbnailUrl: null }} className="w-full" />
               </div>
             )}
           </div>

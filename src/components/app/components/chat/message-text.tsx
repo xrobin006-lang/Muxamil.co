@@ -5,6 +5,8 @@ import { Globe } from 'lucide-react'
 import { apiJson } from '@/lib/api-client'
 import { useAppStore } from '@/stores/app-store'
 import type { MentionUserDTO } from '@/lib/types'
+import { parseSocialVideo } from '@/lib/social-video'
+import { SocialVideoEmbed } from '../social-video-embed'
 import { cn } from '@/lib/utils'
 
 /**
@@ -230,15 +232,22 @@ export function MessageText({
   const segments = useMemo(() => segmentMessage(text), [text])
   const resolved = useMentions([text])
   const firstUrl = useMemo(() => {
-    if (!linkPreview) return null
     const m = text.match(URL_RE)
     return m && m[0] ? m[0] : null
-  }, [text, linkPreview])
+  }, [text])
+  const firstVideo = useMemo(() => {
+    for (const segment of segments) {
+      if (segment.kind !== 'url') continue
+      const parsed = parseSocialVideo(segment.url.replace(/[),.!?;]+$/, ''))
+      if (parsed) return parsed
+    }
+    return null
+  }, [segments])
 
   const openProfile = onOpenProfile ?? ((userId: string) => navigate({ name: 'user', userId }))
 
   return (
-    <span className={cn('whitespace-pre-wrap break-words', className)} dir="auto">
+    <div className={cn('min-w-0 whitespace-pre-wrap break-words', className)} dir="auto">
       {segments.map((seg, i) => {
         if (seg.kind === 'url') {
           return (
@@ -276,7 +285,12 @@ export function MessageText({
         }
         return <span key={i}>{seg.text}</span>
       })}
-      {firstUrl && <LinkCard url={firstUrl} isOwn={!!linkPreviewOwn} />}
-    </span>
+      {firstVideo && (
+        <div className="mt-2 w-full max-w-[min(100%,520px)]">
+          <SocialVideoEmbed video={{ ...firstVideo, thumbnailUrl: null }} className="w-full" />
+        </div>
+      )}
+      {firstUrl && linkPreview && !firstVideo && <LinkCard url={firstUrl} isOwn={!!linkPreviewOwn} />}
+    </div>
   )
 }

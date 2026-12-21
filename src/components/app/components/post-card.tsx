@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import {
   Trash2,
@@ -21,6 +21,7 @@ import { UserAvatar } from './user-avatar'
 import { VerifiedBadge } from './verified-badge'
 import { MediaRenderer } from './media-renderer'
 import { SocialVideoEmbed } from './social-video-embed'
+import { parseSocialVideo } from '@/lib/social-video'
 import { StatusBadge } from './status-badge'
 import { timeAgo, formatCount } from '@/lib/format'
 import { apiJson } from '@/lib/api-client'
@@ -89,9 +90,22 @@ export function PostCard({
   const isOfficial = 'author' in post
   const official = isOfficial ? (post as PostDTO) : null
   const officialAuthor = official?.author ?? null
-  const linkUrl = official?.linkUrl ?? null
+  const linkUrl = 'linkUrl' in post ? post.linkUrl ?? null : null
+  const linkVideo = useMemo(() => (linkUrl && !official?.videoLink ? parseSocialVideo(linkUrl) : null), [linkUrl, official?.videoLink])
   const postTypeLabel = official ? POST_TYPE_LABELS[official.postType] : undefined
   const category = official?.category ?? null
+  // Community/legacy posts may carry a supported video URL inside the body
+  // instead of a dedicated videoLink field. Resolve it with the shared parser.
+  const inlineVideo = useMemo(() => {
+    if (official?.videoLink || linkVideo) return null
+    const urls = post.content.match(/https?:\/\/[^\s<>"')\]]+/gi) ?? []
+    for (const candidate of urls) {
+      const clean = candidate.replace(/[),.!?;]+$/, '')
+      const parsed = parseSocialVideo(clean)
+      if (parsed) return parsed
+    }
+    return null
+  }, [official?.videoLink, linkVideo, post.content])
 
   // ---- engagement state (official posts only) -----------------------------
   const [engagement, setEngagement] = useState<EngagementState>({
@@ -389,29 +403,35 @@ export function PostCard({
 
       {linkUrl && (
         <div className="px-4 pt-3 sm:px-5">
-          <a
-            href={linkUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="group flex items-center gap-3 rounded-xl border bg-muted/40 p-3 transition-colors hover:border-primary/40 hover:bg-accent"
-          >
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/12 text-primary text-sm font-bold">
-              {safeHostInitial(linkUrl)}
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium text-primary group-hover:underline" dir="auto">
-                {safeLabel(linkUrl)}
-              </p>
-              <p className="truncate text-xs text-muted-foreground">{safeHostInitial(linkUrl, true)}</p>
-            </div>
-          </a>
+          {linkVideo ? (
+            <SocialVideoEmbed video={{ ...linkVideo, thumbnailUrl: null }} className="w-full" />
+          ) : (
+            <a
+              href={linkUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="group flex items-center gap-3 rounded-xl border bg-muted/40 p-3 transition-colors hover:border-primary/40 hover:bg-accent"
+            >
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/12 text-primary text-sm font-bold">
+                {safeHostInitial(linkUrl)}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium text-primary group-hover:underline" dir="auto">
+                  {safeLabel(linkUrl)}
+                </p>
+                <p className="truncate text-xs text-muted-foreground">{safeHostInitial(linkUrl, true)}</p>
+              </div>
+            </a>
+          )}
         </div>
       )}
 
       <div className="p-4 pt-3 sm:p-5 sm:pt-3.5">
-        {post.kind !== 'community' && 'videoLink' in post && post.videoLink && (
+        {'videoLink' in post && post.videoLink ? (
           <SocialVideoEmbed video={post.videoLink} />
-        )}
+        ) : inlineVideo ? (
+          <SocialVideoEmbed video={{ ...inlineVideo, thumbnailUrl: null }} />
+        ) : null}
         <MediaRenderer attachments={post.attachments} />
       </div>
 

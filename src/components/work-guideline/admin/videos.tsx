@@ -18,6 +18,7 @@ import {
   parseVideoUrl, ratioLabel, videoSourceLabel, videoUrlValidationError,
 } from "@/lib/wg/video";
 import { EmptyState, ErrorState, LoadingBlock, ProgramIcon, VideoPlayer } from "@/components/work-guideline/ui-bits";
+import { SocialVideoEmbed } from "@/components/app/components/social-video-embed";
 import type { ProgramDTO, StepDTO } from "@/lib/wg/types";
 import { toast } from "sonner";
 import { cn } from "@/lib/wg/utils";
@@ -55,13 +56,14 @@ const DEFAULT_TITLES = ["How to Create Your Account", "How to Earn Points", "How
 /** Small chip summarizing a saved step's effective aspect ratio. */
 function StepRatioBadge({ step }: { step: StepDTO }) {
   const parsed = step.videoUrl ? parseVideoUrl(step.videoUrl) : null;
-  if (!parsed || (parsed.kind !== "youtube" && parsed.kind !== "vimeo")) return null;
+  if (!parsed || (parsed.kind !== "youtube" && parsed.kind !== "vimeo" && parsed.kind !== "platform")) return null;
   const manual = step.aspectRatio !== "auto" ? parseAspectRatio(step.aspectRatio) : null;
+  const parsedRatio = parsed.kind === "platform" ? parsed.source.aspectRatio : parsed.kind === "youtube" && parsed.vertical ? "9:16" : "16:9"
   const label = manual
     ? `${step.aspectRatio} · manual`
     : step.detectedWidth > 0
       ? `${ratioLabel(step.detectedWidth, step.detectedHeight)} · auto`
-      : `${parsed.kind === "youtube" && parsed.vertical ? "9:16" : "16:9"} · fallback`;
+      : `${parsedRatio === "auto" ? "auto" : parsedRatio} · fallback`;
   const orientation = manual
     ? orientationOf(manual.w, manual.h)
     : step.detectedWidth > 0
@@ -137,7 +139,7 @@ export function AdminVideos() {
     // Recognized host but unreadable video id — catch it before the save.
     if (parsed.kind === "external") {
       if (isLikelyYouTubeUrl(value)) {
-        return { error: "This looks like a YouTube link, but the video ID could not be read. Use a full watch, shorts, or youtu.be link." };
+        return { error: "This looks like a YouTube link, but the video ID could not be read. Use a full watch, shorts, embed, or youtu.be link." };
       }
       if (isLikelyVimeoUrl(value)) {
         return { error: "This looks like a Vimeo link, but the video ID could not be read. Use a link like vimeo.com/123456789." };
@@ -146,7 +148,7 @@ export function AdminVideos() {
     return { label: videoSourceLabel(parsed) };
   }, [form.videoUrl]);
 
-  // Debounced server-side detection while the admin types a YouTube/Vimeo URL.
+  // Debounced server-side metadata detection for providers that expose video dimensions (currently YouTube/Vimeo). Other supported providers use the resolver aspect-ratio fallback.
   // Format errors are already covered by urlFeedback; this fetches REAL
   // metadata (true pixel ratio, title, embeddability) from the backend.
   useEffect(() => {
@@ -192,6 +194,7 @@ export function AdminVideos() {
     }
     const parsed = form.videoUrl.trim() ? parseVideoUrl(form.videoUrl) : null;
     if (parsed?.kind === "youtube" && parsed.vertical) return { w: 9, h: 16, origin: "fallback" as const };
+    if (parsed?.kind === "platform" && parsed.source.aspectRatio === "9:16") return { w: 9, h: 16, origin: "fallback" as const };
     return { w: 16, h: 9, origin: "fallback" as const };
   }, [form.aspectRatio, form.videoUrl, meta]);
 
@@ -199,7 +202,7 @@ export function AdminVideos() {
     const value = form.videoUrl.trim();
     return value ? parseVideoUrl(value) : null;
   }, [form.videoUrl]);
-  const previewEmbed = previewParsed && (previewParsed.kind === "youtube" || previewParsed.kind === "vimeo") ? previewParsed : null;
+  const previewEmbed = previewParsed && (previewParsed.kind === "youtube" || previewParsed.kind === "vimeo" || previewParsed.kind === "platform") ? previewParsed : null;
 
   const openEdit = (s: StepDTO) => {
     setEditing(s);
@@ -411,7 +414,7 @@ export function AdminVideos() {
                   value={form.videoUrl}
                   onChange={(e) => setForm({ ...form, videoUrl: e.target.value })}
                   className="rounded-lg text-sm"
-                  placeholder="YouTube link (watch / shorts / youtu.be), Vimeo link, or direct MP4 / WebM / MOV URL…"
+                  placeholder="YouTube, Facebook, Instagram, TikTok, Vimeo, Twitch, Loom, 100+ platforms, or MP4/WebM/MOV video URL…"
                   maxLength={500}
                   inputMode="url"
                 />
@@ -480,26 +483,15 @@ export function AdminVideos() {
                 {previewEmbed && !videoFile && (
                   <div className="space-y-1.5">
                     <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground/70">Preview ({ratioLabel(effectiveRatio.w, effectiveRatio.h)} · {effectiveRatio.origin})</p>
-                    <div className="overflow-hidden rounded-xl border border-border bg-black">
-                      <div
-                        className="relative mx-auto overflow-hidden"
-                        style={{
-                          aspectRatio: `${effectiveRatio.w} / ${effectiveRatio.h}`,
-                          width: `min(100%, calc(230px * ${previewRatio}))`,
-                        }}
-                      >
-                        <iframe
-                          key={`${previewEmbed.kind}-${previewEmbed.videoId}`}
-                          src={previewEmbed.embedUrl}
-                          title="Video preview"
-                          loading="lazy"
-                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
-                          allowFullScreen
-                          referrerPolicy="strict-origin-when-cross-origin"
-                          className="absolute inset-0 block h-full w-full border-0"
-                        />
+                    {previewEmbed.kind === "platform" ? (
+                      <SocialVideoEmbed video={{ ...previewEmbed.source, thumbnailUrl: form.thumbnailUrl || null }} className="w-full" />
+                    ) : (
+                      <div className="overflow-hidden rounded-xl border border-border bg-black">
+                        <div className="relative mx-auto overflow-hidden" style={{ aspectRatio: `${effectiveRatio.w} / ${effectiveRatio.h}`, width: `min(100%, calc(230px * ${previewRatio}))` }}>
+                          <iframe key={`${previewEmbed.kind}-${previewEmbed.videoId}`} src={previewEmbed.embedUrl} title="Video preview" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" className="absolute inset-0 block h-full w-full border-0" />
+                        </div>
                       </div>
-                    </div>
+                    )}
                   </div>
                 )}
 

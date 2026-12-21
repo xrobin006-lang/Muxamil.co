@@ -32,7 +32,7 @@ export function videoOut(v: WfVideo, categoryName: string | null, views?: number
     chapters: v.chapters ?? [],
     categorySlug: v.categorySlug,
     categoryName,
-    thumbnailUrl: v.thumbnailUrl ?? (v.videoId ? YT_THUMB(v.videoId) : null),
+    thumbnailUrl: v.thumbnailUrl ?? (src?.kind === 'youtube' && v.videoId ? YT_THUMB(v.videoId) : null),
     creatorName: v.creatorName,
     creatorLogoUrl: v.creatorLogoUrl,
     durationText: v.durationText,
@@ -43,7 +43,7 @@ export function videoOut(v: WfVideo, categoryName: string | null, views?: number
     updatedAt: v.updatedAt,
     // ---- v1.3 additive (resolved; absent on old records) ----
     source: src as TutorialSource | null,
-    sourceLabel: src?.kind === 'hosted' ? `${src.provider}` : src?.kind === 'youtube' ? 'YouTube' : null,
+    sourceLabel: src?.kind === 'hosted' ? `${src.provider}` : src?.kind === 'youtube' ? 'YouTube' : src?.kind === 'external' ? src.platformName : null,
     artworkIcon: v.artworkIcon ?? null,
     artworkUrl: v.artworkUrl ?? null,
     featureName: v.featureName ?? null,

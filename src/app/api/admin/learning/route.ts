@@ -94,7 +94,7 @@ export async function GET(req: NextRequest) {
         slug,
         title: v.title,
         category: v.categorySlug,
-        source: src?.kind === 'hosted' ? `${src.provider} (hosted)` : 'YouTube',
+        source: src?.kind === 'hosted' ? `${src.provider} (hosted)` : src?.kind === 'external' ? src.platformName : 'YouTube',
         views,
         uniqueViewers: slot.viewers.size,
         avgWatchSeconds: avgWatch,

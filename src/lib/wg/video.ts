@@ -1,8 +1,10 @@
+import { parseSocialVideo, type SocialVideo } from '@/lib/social-video'
+
 // Shared video URL parsing & validation (server + client safe).
 //
 // Tutorial videos are stored as one of:
-//   • a YouTube URL (watch / embed / shorts / live / youtu.be),
-//   • a Vimeo URL (vimeo.com/ID, player.vimeo.com/video/ID, channels/groups),
+//   • a YouTube / Vimeo URL,
+//   • a URL from any provider recognized by the shared social-video resolver,
 //   • a direct http(s) video-file URL (MP4, WebM, MOV, …), or
 //   • a private-storage token ("videos/…") from the admin upload flow.
 // This module validates the format safely and derives the correct embed URL
@@ -13,6 +15,7 @@
 export type ParsedVideo =
   | { kind: "youtube"; videoId: string; embedUrl: string; vertical: boolean }
   | { kind: "vimeo"; videoId: string; embedUrl: string }
+  | { kind: "platform"; source: SocialVideo }
   | { kind: "file"; token: string }
   | { kind: "external"; url: string; fileExt: string | null };
 
@@ -28,6 +31,8 @@ export function videoSourceLabel(parsed: ParsedVideo): string {
       return parsed.vertical ? "YouTube Shorts link (vertical video)" : "YouTube video (embedded player)";
     case "vimeo":
       return "Vimeo video (embedded player)";
+    case "platform":
+      return `${parsed.source.platformName}${parsed.source.mode === "external" ? " (opens on provider)" : parsed.source.mode === "file" ? " (direct video file)" : " (shared video player)"}`;
     case "file":
       return "Uploaded video file (private storage)";
     case "external":
@@ -145,7 +150,16 @@ export function parseVideoUrl(raw: string): ParsedVideo | null {
     return { kind: "vimeo", videoId: vimeo.id, embedUrl: `https://player.vimeo.com/video/${vimeo.id}?${params.toString()}` };
   }
 
-  // Direct file (or unknown external URL — attempted as a file at play time).
+  // Other supported providers use the same central resolver as posts,
+  // statuses and project videos. Unknown/non-embeddable providers remain
+  // accepted as external links and never get loaded into an unsafe iframe.
+  const social = parseSocialVideo(url);
+  if (social && social.provider !== "youtube" && social.provider !== "vimeo") {
+    return { kind: "platform", source: social };
+  }
+
+  // Direct file or unknown external URL. The player only attempts native
+  // playback for known video-file extensions; webpage URLs show an open-link fallback.
   const fileExt = VIDEO_FILE_EXT.test(u.pathname) ? (u.pathname.match(VIDEO_FILE_EXT)?.[1] ?? null) : null;
   return { kind: "external", url, fileExt };
 }
@@ -158,14 +172,16 @@ export function parseVideoUrl(raw: string): ParsedVideo | null {
 export function videoUrlValidationError(raw: string): string | null {
   const url = (raw ?? "").trim();
   if (!url) return null; // empty is allowed — a step can be text-only
-  if (parseVideoUrl(url)) {
-    // Recognised — but reject obvious webpage extensions up front.
-    try {
-      if (WEBPAGE_EXT.test(new URL(url).pathname)) {
-        return "This looks like a web page link, not a video. Use a direct video file (MP4/WebM/MOV), a YouTube link, or a Vimeo link.";
-      }
-    } catch {
-      /* handled below */
+  const parsed = parseVideoUrl(url)
+  if (parsed) {
+    // Recognized platform routes can use page-like extensions (e.g. Facebook
+    // video.php); only reject unknown direct webpage URLs.
+    if (parsed.kind === "external") {
+      try {
+        if (WEBPAGE_EXT.test(new URL(url).pathname)) {
+          return "This looks like a webpage, not a direct video file. Paste a supported video-platform URL or a direct MP4/WebM/MOV file.";
+        }
+      } catch { /* malformed values are rejected below */ }
     }
     return null;
   }
@@ -175,7 +191,7 @@ export function videoUrlValidationError(raw: string): string | null {
   if (isLikelyVimeoUrl(url)) {
     return "This looks like a Vimeo link, but the format is not recognized. Use a link like vimeo.com/123456789.";
   }
-  return "Video URL must be a valid http(s) link — YouTube, Vimeo, a direct video file (MP4/WebM/MOV), or an uploaded video file.";
+  return "Enter a valid HTTPS video link from a supported platform, a direct MP4/WebM/MOV file, or upload a video file.";
 }
 
 // ---------------------------------------------------------------------------
@@ -297,13 +313,13 @@ async function externalFileDiagnostic(
   if (type.startsWith("text/html")) {
     return {
       error:
-        "This link opens a web page, not a video file — it cannot play in the tutorial player. Use a direct video file link (MP4/WebM/MOV), a YouTube link, or a Vimeo link.",
+        "This link opens a webpage, not a direct video file. Use a supported video-platform URL or a direct MP4/WebM/MOV file.",
       warning: null,
     };
   }
   if (type.startsWith("image/") || type === "application/json" || type.startsWith("text/")) {
     return {
-      error: `This link points to "${type || "non-video"}" content, not a video file. Use a direct video file link (MP4/WebM/MOV), a YouTube link, or a Vimeo link.`,
+      error: `This link points to "${type || "non-video"}" content, not a video file. Use a supported video-platform URL or a direct MP4/WebM/MOV file.`,
       warning: null,
     };
   }
@@ -637,6 +653,16 @@ export async function inspectVideoLink(
 ): Promise<{ meta: VideoMeta | null; embedWarning: string | null; error: string | null }> {
   const parsed = parseVideoUrl(raw ?? "");
   if (!parsed) return { meta: null, embedWarning: null, error: null }; // format errors handled by videoUrlValidationError
+
+  if (parsed.kind === "platform") {
+    return {
+      meta: null,
+      embedWarning: parsed.source.mode === "external"
+        ? `${parsed.source.platformName} accepts this link, but does not expose a supported public embed for it. Members will be able to open the original video.`
+        : null,
+      error: null,
+    };
+  }
 
   if (parsed.kind === "youtube" || parsed.kind === "vimeo") {
     const meta = await fetchVideoMeta(raw ?? "", timeoutMs);

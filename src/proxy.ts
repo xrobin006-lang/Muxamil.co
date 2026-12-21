@@ -79,12 +79,12 @@ function buildCsp(nonce: string): string {
     `script-src 'nonce-${nonce}' 'strict-dynamic' 'unsafe-inline' https://www.youtube.com https://s.ytimg.com${isDev ? " 'unsafe-eval'" : ''}`,
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "img-src 'self' data: blob: https://*.supabase.co https://www.google.com https://i.ytimg.com https://scontent.cdninstagram.com https://*.fbcdn.net",
-    "media-src 'self' blob: https://*.supabase.co",
+    "media-src 'self' blob: https://*.supabase.co https:",
     `connect-src 'self' https://*.supabase.co wss:${isDev ? ' ws:' : ''}`,
     "font-src 'self' data: https://fonts.gstatic.com",
-    // Social video embeds in posts (YouTube/Facebook/Instagram/Vimeo) — official provider embeds only.
+    // Generated, official video embeds only; non-embeddable links open on their provider site.
     // Learning Hub hosted players (v1.3): Bunny Stream + Cloudflare Stream iframes.
-    "frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com https://www.facebook.com https://www.instagram.com https://iframe.mediadelivery.net https://*.cloudflarestream.com",
+    "frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com https://www.facebook.com https://www.instagram.com https://iframe.mediadelivery.net https://*.cloudflarestream.com https://www.tiktok.com https://www.dailymotion.com https://geo.dailymotion.com https://player.twitch.tv https://clips.twitch.tv https://player.kick.com https://www.loom.com https://fast.wistia.net https://streamable.com https://player.bilibili.com https://rutube.ru https://assets.pinterest.com https://drive.google.com https://platform.twitter.com https://www.redditmedia.com https://rumble.com https://embed.ted.com https://archive.org",
     "worker-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'self'",

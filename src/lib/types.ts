@@ -402,7 +402,7 @@ export type PostDTO = {
   }
   attachments: AttachmentDTO[]
   ctaButtons: CtaButtonDTO[]
-  /** Optional embedded social video (YouTube/Facebook/Instagram/Vimeo). */
+  /** Optional embedded video from a recognized video platform. */
   videoLink?: SocialVideoEmbedDTO | null
 }
 
@@ -434,6 +434,8 @@ export type CommunityPostDTO = {
   communityId: string
   title: string
   content: string
+  /** Optional post-level URL; video-platform links render through the shared player. */
+  linkUrl: string | null
   status: 'pending' | 'approved' | 'rejected'
   rejectionReason: string | null
   reviewedAt: string | null
@@ -976,10 +978,15 @@ export type WfLibraryDTO = {
 // Social video embed on posts — attachment DTO extension
 // ---------------------------------------------------------------------------
 
-export type SocialVideoProviderDTO = 'youtube' | 'facebook' | 'instagram' | 'vimeo'
+export type SocialVideoProviderDTO = 'youtube' | 'facebook' | 'instagram' | 'vimeo' | 'tiktok' | 'dailymotion' | 'twitch' | 'kick' | 'loom' | 'wistia' | 'streamable' | 'bilibili' | 'rutube' | 'pinterest' | 'googledrive' | 'archive' | 'direct' | 'external'
 
 export type SocialVideoEmbedDTO = {
   provider: SocialVideoProviderDTO
+  /** Friendly label for generic providers; optional for older stored posts. */
+  platformName?: string
+  /** Playback method; optional for legacy video records. */
+  mode?: 'iframe' | 'file' | 'external'
+  aspectRatio?: '16:9' | '9:16' | 'auto'
   url: string
   embedUrl: string
   videoId: string

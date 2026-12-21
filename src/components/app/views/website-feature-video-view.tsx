@@ -18,7 +18,9 @@ import {
 import { apiGet, apiJson } from '@/lib/api-client'
 import { useAppStore } from '@/stores/app-store'
 import { cn } from '@/lib/utils'
-import type { WfVideoDTO } from '@/lib/types'
+import type { WfVideoDTO, SocialVideoEmbedDTO } from '@/lib/types'
+import { SocialVideoEmbed } from '../components/social-video-embed'
+import { parseSocialVideo } from '@/lib/social-video'
 
 /**
  * Tutorial watching page (spec §7) — the premium viewing experience.
@@ -208,13 +210,14 @@ export default function WebsiteFeatureVideoView({ slug }: { slug: string }) {
   const poster = useMemo(() => {
     if (!video) return null
     if (video.artworkUrl) return video.artworkUrl
-    return video.thumbnailUrl ?? (video.videoId ? `https://i.ytimg.com/vi/${video.videoId}/hqdefault.jpg` : null)
+    if (video.source?.kind === 'youtube' && video.videoId) return video.thumbnailUrl ?? `https://i.ytimg.com/vi/${video.videoId}/hqdefault.jpg`
+    return video.thumbnailUrl ?? null
   }, [video])
 
   const playerSource = useMemo(() => {
     if (!video) return null
     const src = video.source ?? (video.videoId ? { kind: 'youtube' as const, videoId: video.videoId, watchUrl: video.youtubeUrl } : null)
-    if (!src) return null
+    if (!src || src.kind === 'external') return null
     if (src.kind === 'youtube') return { kind: 'youtube' as const, videoId: src.videoId }
     return {
       kind: 'hosted' as const,
@@ -225,6 +228,20 @@ export default function WebsiteFeatureVideoView({ slug }: { slug: string }) {
       videoId: src.videoId,
     }
   }, [video])
+
+  const platformVideo = useMemo<SocialVideoEmbedDTO | null>(() => {
+    if (!video) return null
+    const source = video.source
+    if (source?.kind === 'external') {
+      return { provider: source.provider, platformName: source.platformName, mode: source.mode, aspectRatio: source.aspectRatio, url: source.url, embedUrl: source.embedUrl, videoId: source.videoId, thumbnailUrl: poster }
+    }
+    // Legacy data may contain a supported non-YouTube URL without an explicit source object.
+    if (!source && video.youtubeUrl) {
+      const parsed = parseSocialVideo(video.youtubeUrl)
+      if (parsed && parsed.provider !== 'youtube') return { ...parsed, thumbnailUrl: poster }
+    }
+    return null
+  }, [video, poster])
 
   if (loading) {
     return (
@@ -272,6 +289,9 @@ export default function WebsiteFeatureVideoView({ slug }: { slug: string }) {
       </nav>
 
       {/* Player — loads only on user click (facade). */}
+      {platformVideo && (
+        <SocialVideoEmbed video={platformVideo} className="mx-auto w-full max-w-4xl shadow-lg" />
+      )}
       {playerSource && (
         <HybridPlayer
           source={playerSource}

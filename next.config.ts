@@ -35,7 +35,7 @@ const CSP = [
   // Embedded social videos in posts (spec Part 8) + Learning Hub player:
   // official provider embeds only — never arbitrary origins.
   // Learning Hub hosted players (v1.3): Bunny Stream + Cloudflare Stream.
-  "frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com https://www.facebook.com https://www.instagram.com https://iframe.mediadelivery.net https://*.cloudflarestream.com",
+  "frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com https://www.facebook.com https://www.instagram.com https://www.tiktok.com https://www.dailymotion.com https://geo.dailymotion.com https://player.twitch.tv https://clips.twitch.tv https://player.kick.com https://www.loom.com https://fast.wistia.net https://streamable.com https://player.bilibili.com https://rutube.ru https://assets.pinterest.com https://drive.google.com https://archive.org https://iframe.mediadelivery.net https://*.cloudflarestream.com https://platform.twitter.com https://www.redditmedia.com https://rumble.com https://embed.ted.com",
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",

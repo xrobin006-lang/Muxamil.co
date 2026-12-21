@@ -30,6 +30,7 @@
  */
 
 import { parseYouTubeUrl } from '@/lib/youtube'
+import { parseSocialVideo, type SocialVideo } from '@/lib/social-video'
 
 export type VideoProvider = 'bunny' | 'cloudflare'
 
@@ -314,11 +315,13 @@ export async function deleteHostedVideo(provider: VideoProvider, videoId: string
 
 export type TutorialSource =
   | { kind: 'youtube'; videoId: string; watchUrl: string }
+  | { kind: 'external'; provider: SocialVideo['provider']; platformName: string; mode: SocialVideo['mode']; url: string; embedUrl: string; videoId: string; aspectRatio: SocialVideo['aspectRatio'] }
   | { kind: 'hosted'; provider: VideoProvider; videoId: string; title: string; uploadedAt: string; sizeBytes: number | null; mimeType: string | null }
 
 export function sourceLabel(src: TutorialSource | null): string {
   if (!src) return 'No video source'
   if (src.kind === 'youtube') return `YouTube (${src.videoId})`
+  if (src.kind === 'external') return `${src.platformName} (${src.mode === 'external' ? 'opens on provider' : src.mode === 'file' ? 'direct video file' : 'embedded'})`
   return `${src.provider === 'bunny' ? 'Bunny Stream' : 'Cloudflare Stream'} (${src.videoId.slice(0, 8)}…)`
 }
 
@@ -328,6 +331,21 @@ export function normalizeSource(raw: unknown): TutorialSource | null {
   const o = raw as Record<string, unknown>
   if (o.kind === 'youtube' && typeof o.videoId === 'string' && isYouTubeIdLoose(o.videoId)) {
     return { kind: 'youtube', videoId: o.videoId, watchUrl: typeof o.watchUrl === 'string' ? o.watchUrl : `https://www.youtube.com/watch?v=${o.videoId}` }
+  }
+  if (o.kind === 'external' && typeof o.url === 'string') {
+    const parsed = parseSocialVideo(o.url)
+    if (parsed && parsed.provider !== 'youtube') {
+      return {
+        kind: 'external',
+        provider: parsed.provider,
+        platformName: parsed.platformName,
+        mode: parsed.mode,
+        url: parsed.url,
+        embedUrl: parsed.embedUrl,
+        videoId: parsed.videoId,
+        aspectRatio: parsed.aspectRatio,
+      }
+    }
   }
   if (
     o.kind === 'hosted' &&
