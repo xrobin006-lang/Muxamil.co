@@ -173,30 +173,57 @@ export function parseSocialVideo(raw: string): SocialVideo | null {
     return { provider: 'youtube', platformName: 'YouTube', mode: 'iframe', url: yt.watchUrl, embedUrl: yt.embedUrl, videoId: yt.videoId, aspectRatio: '16:9' }
   }
 
-  // Facebook public video/reel URLs, including mobile share links such as
-  // facebook.com/share/v/<token> and fb.watch short links.
-  if (host === 'facebook.com' || host === 'fb.watch') {
+  // Facebook public video/reel URLs and public video posts. Older stored
+  // records may contain share.php/story.php/permalink.php URLs rather than a
+  // numeric video URL; keep the complete permalink for Meta oEmbed resolution.
+  if (host === 'facebook.com' || host.endsWith('.facebook.com') || host === 'fb.watch' || host === 'fb.com') {
+    const queryVideoId = u.searchParams.get('v') || u.searchParams.get('video_id')
+    const storyId = u.searchParams.get('story_fbid') || u.searchParams.get('fbid')
     let id: string | null = null
-    let embedHref = rawUrl
     let aspectRatio: SocialVideoAspectRatio = '16:9'
-    const queryId = u.searchParams.get('v')
-    if (queryId && /^\d{5,24}$/.test(queryId)) id = queryId
-    else if ((first === 'share' && ['v', 'r'].includes(second) && segments[2]) && /^[A-Za-z0-9_-]{3,100}$/.test(segments[2])) {
+
+    if (queryVideoId && /^\d{5,30}$/.test(queryVideoId)) {
+      id = queryVideoId
+    } else if (storyId && /^\d{5,30}$/.test(storyId)) {
+      // Meta's video oEmbed accepts public post permalinks as well as video URLs.
+      id = storyId
+    } else if (first === 'share' && ['v', 'r', 'p'].includes(second) && segments[2] && /^[A-Za-z0-9_-]{3,100}$/.test(segments[2])) {
+      // A share token is not a video ID. Pass the untouched permalink to Meta
+      // oEmbed, which can resolve public share links without guessing an ID.
       id = segments[2]
       aspectRatio = second === 'r' ? '9:16' : 'auto'
     } else if (first === 'reel' && segments[1] && /^[A-Za-z0-9_-]{3,100}$/.test(segments[1])) {
       id = segments[1]
       aspectRatio = '9:16'
-    } else if ((first === 'watch' || first === 'video.php') && queryId) id = queryId
-    else if (segments.length >= 3 && second === 'videos' && /^[A-Za-z0-9_-]{5,30}$/.test(segments[2])) id = segments[2]
-    else if (first === 'videos' && segments[1] && /^[A-Za-z0-9_-]{5,30}$/.test(segments[1])) id = segments[1]
-    else if (host === 'fb.watch' && segments[0]) id = segments[0]
+    } else if (first === 'videos' && segments[1] && /^[A-Za-z0-9_-]{5,30}$/.test(segments[1])) {
+      id = segments[1]
+    } else if (segments.length >= 3 && second === 'videos' && /^[A-Za-z0-9_-]{5,30}$/.test(segments[2])) {
+      id = segments[2]
+    } else if (first === 'watch' && queryVideoId && /^\d{5,30}$/.test(queryVideoId)) {
+      id = queryVideoId
+    } else if (first === 'video.php' && queryVideoId && /^\d{5,30}$/.test(queryVideoId)) {
+      id = queryVideoId
+    } else if (host === 'fb.watch' && segments[0]) {
+      id = segments[0]
+      aspectRatio = 'auto'
+    } else if ((first === 'story.php' || first === 'permalink.php') && storyId) {
+      id = storyId
+    } else {
+      // Other public post permalinks (e.g. /groups/<id>/posts/<id>) are valid
+      // Meta oEmbed inputs even when they do not expose a standalone video ID.
+      const postsIndex = segments.findIndex((part) => part.toLowerCase() === 'posts')
+      const videosIndex = segments.findIndex((part) => part.toLowerCase() === 'videos')
+      const candidate = postsIndex >= 0 ? segments[postsIndex + 1]
+        : videosIndex >= 0 ? segments[videosIndex + 1]
+          : segments[segments.length - 1]
+      if (candidate && /^[A-Za-z0-9_-]{3,100}$/.test(candidate)) id = candidate
+    }
 
+    // Always generate a same-site-controlled official Meta player URL for a
+    // Facebook link. For share/story permalinks, the server-side oEmbed route
+    // resolves the canonical public URL before the iframe is mounted.
     if (id) {
-      // Meta's official plugin accepts the original public video permalink as
-      // `href`; don't rewrite share tokens into guessed numeric IDs.
-      if (/^\d{5,24}$/.test(id)) embedHref = rawUrl
-      const embedUrl = `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(embedHref)}&show_text=false`
+      const embedUrl = `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(rawUrl)}&show_text=false&width=1280`
       return { provider: 'facebook', platformName: 'Facebook', mode: 'iframe', url: rawUrl, embedUrl, videoId: id, aspectRatio }
     }
     return externalVideo(u, 'Facebook')
@@ -229,7 +256,7 @@ export function parseSocialVideo(raw: string): SocialVideo | null {
   }
 
   // TikTok's current Embed Player (not the deprecated legacy embed snippet).
-  if (host === 'tiktok.com') {
+  if (host === 'tiktok.com' || host === 'vm.tiktok.com' || host === 'vt.tiktok.com') {
     const idIndex = segments.findIndex((part) => part.toLowerCase() === 'video')
     const id = idIndex >= 0 ? segments[idIndex + 1] : null
     if (id && /^\d{10,25}$/.test(id)) {
@@ -238,6 +265,9 @@ export function parseSocialVideo(raw: string): SocialVideo | null {
       embed.searchParams.set('description', '1')
       embed.searchParams.set('music_info', '1')
       return { provider: 'tiktok', platformName: 'TikTok', mode: 'iframe', url: rawUrl, embedUrl: embed.toString(), videoId: id, aspectRatio: '9:16' }
+    }
+    if ((host === 'vm.tiktok.com' || host === 'vt.tiktok.com') && segments[0]) {
+      return { provider: 'tiktok', platformName: 'TikTok', mode: 'iframe', url: rawUrl, embedUrl: '', videoId: segments[0], aspectRatio: '9:16' }
     }
     return externalVideo(u, 'TikTok')
   }
@@ -344,14 +374,19 @@ export function parseSocialVideo(raw: string): SocialVideo | null {
     return externalVideo(u, 'Streamable')
   }
 
-  // Bilibili public video IDs.
+  // Bilibili public video IDs. Bilibili's English site prefixes the usual
+  // route with /en (for example /en/video/BV...); do not assume `video` is
+  // always the first path segment. Use the official external player URL.
   if (host === 'bilibili.com') {
-    const id = first === 'video' ? segments[1] : null
+    const videoPathIndex = segments.findIndex((part) => part.toLowerCase() === 'video')
+    const id = videoPathIndex >= 0 ? segments[videoPathIndex + 1] : null
     if (id && /^(BV[A-Za-z0-9]{8,}|av\d{3,})$/i.test(id)) {
       const embed = new URL('https://player.bilibili.com/player.html')
       if (/^BV/i.test(id)) embed.searchParams.set('bvid', id)
       else embed.searchParams.set('aid', id.slice(2))
       embed.searchParams.set('page', '1')
+      embed.searchParams.set('autoplay', '0')
+      embed.searchParams.set('danmaku', '0')
       return { provider: 'bilibili', platformName: 'Bilibili', mode: 'iframe', url: rawUrl, embedUrl: embed.toString(), videoId: id, aspectRatio: '16:9' }
     }
     return externalVideo(u, 'Bilibili')

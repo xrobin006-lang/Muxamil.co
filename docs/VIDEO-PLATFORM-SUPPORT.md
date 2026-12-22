@@ -1,40 +1,32 @@
 # Muxamil.co shared video platform support
 
-## Scope
+## Shared playback architecture
 
-All existing video-enabled surfaces use the shared resolver in `src/lib/social-video.ts` and the shared responsive player in `src/components/app/components/social-video-embed.tsx` where a URL-based video is rendered. Existing uploaded media remains on the native HTML5 `<video>` path, with intrinsic aspect ratio preserved.
+Every existing URL-based video surface routes through `src/lib/social-video.ts` and `src/components/app/components/social-video-embed.tsx`. The player re-parses the original URL at render time so legacy records saved with an old `mode: "external"` value can use a newer official embed adapter without rewriting database rows. Native uploads remain on the existing HTML5 `<video>` paths.
 
-Coverage includes:
+Coverage includes Official Posts and the admin composer, community posts and link attachments, statuses, project video URLs, Work Hub / Work Guideline tutorials, Learning Hub / Website Features tutorials, direct-message links and attachments, and generic media rendering.
 
-- Official posts and admin post composer.
-- Community posts: video URLs in post text and the separate optional `linkUrl` field; uploaded video attachments.
-- Statuses: uploaded media and linked platform URLs.
-- Project video URLs and the admin project editor preview.
-- Work Hub / Work Guideline tutorial steps and admin video editor.
-- Learning Hub / Website Features video tutorials.
-- Direct-message text links and video attachments.
-- Generic post/link attachments rendered by the shared media renderer.
+## Inline player adapters
 
-## Resolver coverage
+The resolver generates official player URLs for recognized public content from YouTube, Facebook, Instagram, Vimeo, TikTok, Twitch, KICK, Loom, Wistia, Streamable, Bilibili, Rutube, Pinterest, Google Drive, Internet Archive, and configured Dailymotion. X/Twitter, Reddit, Rumble, TED, Bunny Stream and Cloudflare Stream also have provider-specific iframe paths when their URL contains the required public identifier. Direct MP4/WebM/OGV/OGG/M4V/MOV media uses native HTML5 playback.
 
-The registry contains 147 domain entries, 146 unique host patterns, and 121 unique provider labels. The resolver test set covers Facebook share/reel/watch URLs, Instagram Reels, TikTok, YouTube, Vimeo, X/Twitter, Reddit, Rumble, TED, Twitch, KICK, Loom, Wistia, Streamable, Bilibili, Pinterest, Google Drive, direct MP4/MOV/M4V files, and recognized external-provider fallback.
+Facebook public video/story/share permalinks are re-resolved on Play through Meta's official oEmbed Video endpoint; public post oEmbed is tried for video-bearing share/story permalinks. TikTok short links are expanded through TikTok's official oEmbed API. The returned HTML is never injected into the page: only an iframe `src` from an exact provider allowlist is accepted. Resolution is performed after the visitor presses Play to avoid making a provider API request for every video merely rendered in a feed. Successful server resolutions are cached for ten minutes; the local route is rate-limited.
 
-## Playback behavior
+Meta announced tokenless access for Facebook Video, Facebook Post and Instagram oEmbed APIs from June 15, 2026, with a 1,000-request-per-hour limit per endpoint for tokenless requests. The implementation uses these endpoints only for public embed resolution; private content and disabled embeds are not bypassed. See Meta's [oEmbed Video](https://developers.facebook.com/docs/graph-api/reference/oembed-video/) and [oEmbed Post](https://developers.facebook.com/docs/graph-api/reference/oembed-post/) documentation. TikTok short-link expansion follows its [official oEmbed API](https://developers.tiktok.com/docs/en/embed-videos/) and the current [Embed Player](https://developers.tiktok.com/docs/en/embed-player) URL format.
 
-- A provider with a known safe public player adapter is embedded in the shared player.
-- Direct browser-playable MP4/WebM/OGV/OGG/M4V/MOV links use the native video element.
-- Recognized providers without a stable public embed adapter are accepted, labelled, and shown with an **Open original video** action.
-- The same top-level CSP `frame-src` allowlist is maintained in `next.config.ts` and `src/proxy.ts` for providers that are embedded.
-- Video frames preserve their aspect ratio and are height-capped for mobile/desktop viewports. Native uploads use `object-contain` and intrinsic dimensions; controls are not covered by status navigation overlays.
+## Recognized links are not all embeddable links
 
-## Important provider limits
+The domain registry accepts many additional provider URLs so they can be recognized and labelled, but this does **not** mean every registered domain has a working inline player adapter. Provider pages that lack a stable documented player URL, private/login-only videos, age/region-restricted content, deleted videos, or content with embedding disabled cannot be made playable by changing Muxamil's code. Dailymotion requires `NEXT_PUBLIC_DAILYMOTION_PLAYER_ID`. The current Facebook Embedded Video Player documentation also lists desktop-site availability, so mobile behavior depends on the provider's current embed response and must be tested against real public content.
 
-A recognized URL is not a promise that the source will play inside Muxamil. Providers may disable embedding, require login, enforce age/region restrictions, delete the video, or change/retire their embed API. The fallback opens the original provider instead of attempting unsafe or undocumented iframe URLs. Dailymotion's current player also requires `NEXT_PUBLIC_DAILYMOTION_PLAYER_ID` for inline embed; without it, links remain accepted and open at Dailymotion.
+Muxamil does not scrape protected media files, bypass authentication, proxy provider streams, or inject arbitrary iframe HTML. When the provider refuses embedding, the UI reports the limitation and keeps the original link as an explicit fallback rather than pretending the video is playing inside Muxamil.
 
-## Verification performed
+## Responsive playback
 
-- TypeScript/TSX syntax parse: all 492 files under `src` passed.
-- Resolver examples: 24 cases passed, including the screenshot's Facebook `share/v` URL.
-- Domain registry smoke check: all 147 registry entries resolved to a supported `SocialVideo` result.
-- CSP parity: `next.config.ts` and `src/proxy.ts` both contain the same 25 `frame-src` sources.
-- Full `npm run build`: not verified in this environment; `npm ci` timed out while installing dependencies. Run the normal production build on the Windows project after installing the lockfile dependencies before deployment.
+The common iframe frame preserves landscape or portrait aspect ratio, constrains height to the viewport, fills the available card width, and enables fullscreen/picture-in-picture controls where the provider supports them. Native uploads use `object-contain` and the browser's media controls. All iframes use a title, strict referrer policy, lazy loading, and allow only the provider capabilities needed by the player. CSP frame sources remain explicitly allow-listed in both `next.config.ts` and `src/proxy.ts`.
+
+## Verification status
+
+- Added 26 deterministic resolver smoke cases across YouTube, Facebook `share/v`, `share/r`, `share/p`, `story.php`, `permalink.php`, group post permalinks, mobile/web Facebook hostnames, Instagram, TikTok short/canonical URLs, Vimeo, Twitch, Loom, Wistia, Streamable, Bilibili, Rutube, Pinterest, Google Drive, Internet Archive, and direct MP4.
+- The client player now re-resolves stale persisted video metadata before choosing the rendering mode.
+- Added a server-side official oEmbed resolver for Facebook and TikTok short links, with URL/iframe host validation, timeout, cache, and per-IP rate limit.
+- A complete Next.js build and live browser playback against public examples on desktop/tablet/mobile must still be run from the fully installed project before deployment. No production deployment or database mutation is part of this patch.

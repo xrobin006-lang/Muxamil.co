@@ -352,3 +352,11 @@ The complete, hardened platform as shipped in the production ZIP.
 - No payment gateway — orders verified manually by admin (inquiry model).
 - No automated test suite; QA is browser-E2E based.
 - Admin 2FA must be enabled on the Supabase dashboard (manual).
+
+## 2026-12-22 — Video embed playback follow-up
+
+- Re-resolve saved social video metadata from the original URL at render time so posts created before newer embed adapters were added are not permanently stuck in external-link mode.
+- Expand Facebook URL parsing to public share, reel, story, permalink, video, mobile/web host, and group-post forms.
+- Add a rate-limited server-side resolver for official Meta oEmbed Video/Post and TikTok oEmbed results; only validated iframe URLs from the provider's own hosts are accepted.
+- Resolve Facebook/TikTok short-form embeds after the user presses Play, avoiding automatic oEmbed traffic for every feed card.
+- Clarify that 147 recognized URL domains are not 147 guaranteed inline players; provider-side privacy, region, login, and embedding restrictions remain authoritative.

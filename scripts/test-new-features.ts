@@ -35,7 +35,6 @@ function check(name: string, cond: boolean, detail?: string) {
 function eq<T>(name: string, actual: T, expected: T) {
   const ok = JSON.stringify(actual) === JSON.stringify(expected)
   check(name, ok, ok ? undefined : `expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`)
-  if (ok) passed++
 }
 
 // ---------------------------------------------------------------------------
@@ -83,6 +82,15 @@ check('facebook watch accepted', !!fb && fb.provider === 'facebook' && fb.videoI
 
 const fbReel = parseSocialVideo('https://www.facebook.com/reel/1234567890123')
 check('facebook reel accepted', !!fbReel && fbReel.provider === 'facebook')
+check('facebook share/v gets inline player', (() => { const v = parseSocialVideo('https://www.facebook.com/share/v/AbC123xyZ/'); return v?.provider === 'facebook' && v.mode === 'iframe' && v.embedUrl.includes('/plugins/video.php') })())
+check('facebook share/r gets inline player', (() => { const v = parseSocialVideo('https://www.facebook.com/share/r/AbC123xyZ/'); return v?.provider === 'facebook' && v.mode === 'iframe' && v.aspectRatio === '9:16' })())
+check('facebook share/p routed through public post resolver', (() => { const v = parseSocialVideo('https://www.facebook.com/share/p/AbC123xyZ/'); return v?.provider === 'facebook' && v.mode === 'iframe' })())
+check('facebook story.php permalink accepted', (() => { const v = parseSocialVideo('https://www.facebook.com/story.php?story_fbid=1234567890123&id=1000123456789'); return v?.provider === 'facebook' && v.mode === 'iframe' && v.videoId === '1234567890123' })())
+check('facebook permalink.php accepted', (() => { const v = parseSocialVideo('https://www.facebook.com/permalink.php?story_fbid=1234567890123&id=1000123456789'); return v?.provider === 'facebook' && v.mode === 'iframe' })())
+check('facebook mobile host accepted', (() => { const v = parseSocialVideo('https://m.facebook.com/watch/?v=1234567890123'); return v?.provider === 'facebook' && v.mode === 'iframe' })())
+check('facebook web host accepted', (() => { const v = parseSocialVideo('https://web.facebook.com/reel/1234567890123'); return v?.provider === 'facebook' && v.mode === 'iframe' })())
+check('facebook group post permalink accepted', (() => { const v = parseSocialVideo('https://www.facebook.com/groups/123456/posts/987654321098765/'); return v?.provider === 'facebook' && v.mode === 'iframe' })())
+check('TikTok short URL accepted for canonicalization', (() => { const v = parseSocialVideo('https://vm.tiktok.com/ZMxyz123/'); return v?.provider === 'tiktok' && v.mode === 'iframe' && v.embedUrl === '' })())
 
 const ig = parseSocialVideo('https://www.instagram.com/reel/CxYzAbCdEfG/')
 check('instagram reel accepted', !!ig && ig.provider === 'instagram' && ig.videoId === 'CxYzAbCdEfG')
@@ -91,7 +99,7 @@ check('rejects random host', parseSocialVideo('https://example.com/video/123') =
 check('rejects youtube playlist only', parseSocialVideo('https://www.youtube.com/playlist?list=PLxyz') === null)
 check('rejects javascript:', parseSocialVideo('javascript:alert(1)') === null)
 check('rejects empty', parseSocialVideo('') === null)
-check('provider labels exist', Object.values(SOCIAL_VIDEO_LABELS).length === 4)
+check('provider labels exist', Object.keys(SOCIAL_VIDEO_LABELS).length >= 16)
 
 // ---------------------------------------------------------------------------
 // 3. Pakistan timezone math (spec §7.3)

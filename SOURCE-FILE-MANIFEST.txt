@@ -104,10 +104,12 @@ scripts/setup.sh
 scripts/start-standalone.mjs
 scripts/test-learning-hub.ts
 scripts/test-new-features.ts
+scripts/test-social-video-embed-resolver.ts
 scripts/verify-release.ps1
 scripts/verify-zip.sh
 scripts/watchdog.ts
 src/app/api/admin/ai/auto/route.ts
+src/app/api/video-embed/route.ts
 src/app/api/admin/ai/generate/route.ts
 src/app/api/admin/ai/post/route.ts
 src/app/api/admin/analytics/route.ts

@@ -1,40 +1,116 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { AlertCircle, ExternalLink, Play, Video } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { AlertCircle, ExternalLink, Loader2, Play, Video } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { getSocialVideoLabel, getSocialVideoTint } from '@/lib/social-video'
+import { getSocialVideoLabel, getSocialVideoTint, parseSocialVideo } from '@/lib/social-video'
 import type { SocialVideoEmbedDTO } from '@/lib/types'
 
 const YT_ID_RE = /^[A-Za-z0-9_-]{11}$/
 
-function resolvedMode(video: SocialVideoEmbedDTO): 'iframe' | 'file' | 'external' {
+type ResolvedMode = 'iframe' | 'file' | 'external'
+type ResolverStatus = 'idle' | 'loading' | 'success' | 'failed'
+
+function resolvedMode(video: SocialVideoEmbedDTO): ResolvedMode {
   if (video.mode) return video.mode
   if (video.provider === 'direct') return 'file'
   if (video.provider === 'external') return 'external'
   return video.embedUrl ? 'iframe' : 'external'
 }
 
-function playerSource(video: SocialVideoEmbedDTO, parentHost: string): string {
-  if (video.provider !== 'twitch' || !video.embedUrl.includes('__MUX_PARENT__')) return video.embedUrl
-  return video.embedUrl.replaceAll('__MUX_PARENT__', encodeURIComponent(parentHost))
+function playerSource(video: SocialVideoEmbedDTO, parentHost: string, resolvedEmbedUrl: string | null): string {
+  const raw = resolvedEmbedUrl || video.embedUrl
+  if (video.provider !== 'twitch' || !raw.includes('__MUX_PARENT__')) return raw
+  return raw.replaceAll('__MUX_PARENT__', encodeURIComponent(parentHost))
 }
 
 export function SocialVideoEmbed({ video, className }: { video: SocialVideoEmbedDTO; className?: string }) {
+  // Re-resolve legacy persisted records at render time. Older posts may have
+  // stored mode='external' + an empty embedUrl before a provider adapter was
+  // added. The original URL is authoritative; never trust stale embed metadata.
+  const resolvedVideo = useMemo<SocialVideoEmbedDTO>(() => {
+    const current = parseSocialVideo(video.url)
+    if (!current) return video
+    return {
+      ...current,
+      thumbnailUrl: video.thumbnailUrl ?? null,
+    }
+  }, [video.url, video.thumbnailUrl])
+
   const [loaded, setLoaded] = useState(false)
   const [failed, setFailed] = useState(false)
   const [failedThumbnailUrl, setFailedThumbnailUrl] = useState<string | null>(null)
+  const [resolvedEmbedUrl, setResolvedEmbedUrl] = useState<string | null>(null)
+  const [resolverStatus, setResolverStatus] = useState<ResolverStatus>('idle')
   const [parentHost, setParentHost] = useState('muxamil-co.vercel.app')
+
   useEffect(() => {
     if (typeof window !== 'undefined') setParentHost(window.location.hostname)
   }, [])
-  const mode = resolvedMode(video)
-  const label = getSocialVideoLabel(video.provider, video.platformName)
-  const tint = getSocialVideoTint(video.provider)
-  const thumb = video.thumbnailUrl ?? (video.provider === 'youtube' && YT_ID_RE.test(video.videoId)
-    ? `https://i.ytimg.com/vi/${video.videoId}/hqdefault.jpg` : null)
-  const source = playerSource(video, parentHost)
-  const portrait = video.aspectRatio === '9:16' || (video.aspectRatio === 'auto' && ['tiktok'].includes(video.provider))
+
+  useEffect(() => {
+    setLoaded(false)
+    setFailed(false)
+    setResolvedEmbedUrl(null)
+    setResolverStatus('idle')
+    setFailedThumbnailUrl(null)
+  }, [resolvedVideo.url])
+
+  // Facebook's public share/story/permalink URLs and TikTok short URLs need
+  // provider-side canonicalization. Resolve only after the visitor presses Play
+  // to avoid making oEmbed calls for every item rendered in an infinite feed.
+  useEffect(() => {
+    const needsMetaResolver = resolvedVideo.provider === 'facebook'
+    const needsTikTokResolver = resolvedVideo.provider === 'tiktok' && !resolvedVideo.embedUrl
+    if (!loaded || (!needsMetaResolver && !needsTikTokResolver)) return
+
+    let cancelled = false
+    const controller = new AbortController()
+    setResolverStatus('loading')
+
+    fetch(`/api/video-embed?url=${encodeURIComponent(resolvedVideo.url)}`, {
+      method: 'GET',
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json' },
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        const payload = await response.json().catch(() => null) as { ok?: boolean; embedUrl?: string } | null
+        if (!response.ok || !payload?.ok || typeof payload.embedUrl !== 'string') {
+          throw new Error('Provider did not return a public embed player.')
+        }
+        return payload.embedUrl
+      })
+      .then((embedUrl) => {
+        if (cancelled) return
+        setResolvedEmbedUrl(embedUrl)
+        setResolverStatus('success')
+      })
+      .catch(() => {
+        if (cancelled) return
+        setResolverStatus('failed')
+      })
+
+    return () => {
+      cancelled = true
+      controller.abort()
+    }
+  }, [loaded, resolvedVideo.provider, resolvedVideo.url, resolvedVideo.embedUrl])
+
+  const label = getSocialVideoLabel(resolvedVideo.provider, resolvedVideo.platformName)
+  const tint = getSocialVideoTint(resolvedVideo.provider)
+  const thumb = resolvedVideo.thumbnailUrl ?? (resolvedVideo.provider === 'youtube' && YT_ID_RE.test(resolvedVideo.videoId)
+    ? `https://i.ytimg.com/vi/${resolvedVideo.videoId}/hqdefault.jpg` : null)
+  const isProviderResolver = resolvedVideo.provider === 'facebook' || (resolvedVideo.provider === 'tiktok' && !resolvedVideo.embedUrl)
+  // Facebook share/post links must use the canonical iframe returned by Meta
+  // oEmbed. Do not mount the guessed plugins/video.php URL while resolution is
+  // pending or after it fails; that stale URL can show Facebook's false
+  // "Video Unavailable" screen even when the post oEmbed endpoint can resolve it.
+  const source = isProviderResolver
+    ? (resolverStatus === 'success' ? playerSource(resolvedVideo, parentHost, resolvedEmbedUrl) : '')
+    : playerSource(resolvedVideo, parentHost, null)
+  const mode: ResolvedMode = isProviderResolver ? 'iframe' : resolvedMode(resolvedVideo)
+  const portrait = resolvedVideo.aspectRatio === '9:16' || (resolvedVideo.aspectRatio === 'auto' && ['tiktok', 'instagram'].includes(resolvedVideo.provider))
   const frameStyle = portrait
     ? { aspectRatio: '9 / 16', width: 'min(100%, 420px, calc(78svh * 9 / 16))', marginInline: 'auto' as const }
     : { aspectRatio: '16 / 9', width: 'min(100%, calc(78svh * 16 / 9))', marginInline: 'auto' as const }
@@ -45,10 +121,10 @@ export function SocialVideoEmbed({ video, className }: { video: SocialVideoEmbed
         <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white/10"><Video className="h-6 w-6" aria-hidden="true" /></span>
         <div className="space-y-1">
           <p className="text-sm font-semibold">Video on {label}</p>
-          <p className="mx-auto max-w-sm text-xs text-white/70">This platform does not expose a compatible public embed for this link. Open the original video to watch it in the provider's app or website.</p>
+          <p className="mx-auto max-w-sm text-xs text-white/70">This video link has no compatible public player. The owner may have disabled embedding, or the content may require sign-in.</p>
         </div>
-        <a href={video.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-neutral-900 hover:bg-white/90">
-          Open video <ExternalLink className="h-4 w-4" aria-hidden="true" />
+        <a href={resolvedVideo.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-neutral-900 hover:bg-white/90">
+          Open original video <ExternalLink className="h-4 w-4" aria-hidden="true" />
         </a>
       </div>
     )
@@ -58,26 +134,26 @@ export function SocialVideoEmbed({ video, className }: { video: SocialVideoEmbed
     return (
       <div className={cn('w-full min-w-0 overflow-hidden rounded-xl bg-black', className)}>
         {!failed ? (
-          <video src={video.url} controls playsInline preload="metadata" className="mx-auto block max-h-[78svh] w-full bg-black object-contain" onError={() => setFailed(true)}>
-            Your browser cannot play this video. <a href={video.url}>Open the original file.</a>
+          <video src={resolvedVideo.url} controls playsInline preload="metadata" className="mx-auto block max-h-[78svh] w-full bg-black object-contain" onError={() => setFailed(true)}>
+            Your browser cannot play this video. <a href={resolvedVideo.url}>Open the original file.</a>
           </video>
         ) : (
           <div className="flex aspect-video flex-col items-center justify-center gap-3 p-5 text-center text-white" role="alert">
             <AlertCircle className="h-7 w-7 text-white/70" aria-hidden="true" />
             <p className="text-sm">This video file cannot be played by this browser.</p>
-            <a href={video.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-black">Open original file <ExternalLink className="h-4 w-4" /></a>
+            <a href={resolvedVideo.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-black">Open original file <ExternalLink className="h-4 w-4" /></a>
           </div>
         )}
       </div>
     )
   }
 
-  if (failed) {
+  if (failed || (isProviderResolver && resolverStatus === 'failed')) {
     return (
       <div className={cn('flex aspect-video w-full flex-col items-center justify-center gap-2.5 rounded-xl bg-black/90 p-5 text-center', className)} role="alert">
         <AlertCircle className="h-7 w-7 text-white/70" aria-hidden="true" />
-        <p className="max-w-xs text-sm text-white/75">The provider did not allow this video to play inside Muxamil. It may be private, deleted, region-restricted, or embedding may be disabled.</p>
-        <a href={video.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-xs font-semibold text-white underline underline-offset-4">Open on {label} <ExternalLink className="h-3 w-3" aria-hidden="true" /></a>
+        <p className="max-w-xs text-sm text-white/75">{isProviderResolver ? `${label} did not return an embeddable player for this URL. The post may be private, unavailable, or not eligible for public embedding.` : 'The embedded video could not be loaded.'}</p>
+        <a href={resolvedVideo.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-xs font-semibold text-white underline underline-offset-4">Open original video on {label} <ExternalLink className="h-3 w-3" aria-hidden="true" /></a>
       </div>
     )
   }
@@ -94,15 +170,36 @@ export function SocialVideoEmbed({ video, className }: { video: SocialVideoEmbed
           <span className="flex h-14 w-14 items-center justify-center rounded-full bg-white/95 text-neutral-900 shadow-xl transition-transform group-hover:scale-110"><Play className="ml-1 h-6 w-6" fill="currentColor" aria-hidden="true" /></span>
         </span>
         <span className={cn('absolute bottom-2 left-2 rounded-md bg-black/75 px-2 py-1 text-[10px] font-semibold uppercase tracking-wide', tint)}>{label}</span>
-        <span className="absolute right-2 top-2 rounded-md bg-black/70 p-1.5 text-white" aria-hidden="true"><ExternalLink className="h-3.5 w-3.5" /></span>
       </button>
+    )
+  }
+
+  if (isProviderResolver && resolverStatus !== 'success' && resolverStatus !== 'failed') {
+    return (
+      <div style={frameStyle} className={cn('mx-auto flex max-w-full items-center justify-center gap-2 rounded-xl bg-neutral-950 text-sm text-white/80', className)} role="status" aria-live="polite">
+        <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+        Preparing {label} player…
+      </div>
+    )
+  }
+
+  // Once Facebook oEmbed succeeds, use its canonical iframe URL. If the public
+  // oEmbed endpoint is unavailable, fall back to the official plugin URL built
+  // by the resolver (never to arbitrary embed HTML supplied by a user).
+  if (!source) {
+    return (
+      <div style={frameStyle} className={cn('mx-auto flex max-w-full flex-col items-center justify-center gap-2 rounded-xl bg-neutral-950 p-5 text-center text-white', className)} role="alert">
+        <AlertCircle className="h-7 w-7 text-white/70" />
+        <p className="text-sm">This platform did not provide an inline player for this link.</p>
+        <a href={resolvedVideo.url} target="_blank" rel="noopener noreferrer" className="text-xs underline">Open original video</a>
+      </div>
     )
   }
 
   return (
     <div className={cn('relative mx-auto min-w-0 max-w-full overflow-hidden rounded-xl bg-black', className)} style={frameStyle}>
-      <iframe key={`${video.provider}:${video.videoId}`} src={source} title={`Video on ${label}`} className="absolute inset-0 block h-full w-full border-0" allow="autoplay; accelerometer; clipboard-write; encrypted-media; picture-in-picture; fullscreen; web-share" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" loading="lazy" onError={() => setFailed(true)} />
-      <a href={video.url} target="_blank" rel="noopener noreferrer" aria-label={`Open original video on ${label}`} title={`Open original video on ${label}`} className="absolute right-2 top-2 z-10 inline-flex h-8 w-8 items-center justify-center rounded-full bg-black/65 text-white ring-1 ring-white/20 hover:bg-black/85"><ExternalLink className="h-4 w-4" aria-hidden="true" /></a>
+      <iframe key={`${resolvedVideo.provider}:${resolvedVideo.videoId}:${source}`} src={source} title={`Video on ${label}`} className="absolute inset-0 block h-full w-full border-0" allow="autoplay; accelerometer; clipboard-write; encrypted-media; picture-in-picture; fullscreen; web-share" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" loading="lazy" onError={() => setFailed(true)} />
+      <a href={resolvedVideo.url} target="_blank" rel="noopener noreferrer" aria-label={`Open original video on ${label}`} title={`Open original video on ${label}`} className="absolute right-2 top-2 z-10 inline-flex h-8 w-8 items-center justify-center rounded-full bg-black/65 text-white ring-1 ring-white/20 hover:bg-black/85"><ExternalLink className="h-4 w-4" aria-hidden="true" /></a>
     </div>
   )
 }
