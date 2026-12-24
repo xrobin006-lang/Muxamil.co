@@ -1,5 +1,6 @@
 'use client'
 
+import { VideoThumbnailPicker } from '@/components/app/components/video-thumbnail-picker'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import {
@@ -1040,6 +1041,7 @@ export default function AdminPosts() {
                         className="mt-1.5 h-8 text-xs"
                         aria-label="Custom video thumbnail URL"
                       />
+                      <VideoThumbnailPicker value={videoLinkThumb} onChange={setVideoLinkThumb} />
                     </div>
                   </div>
                 )

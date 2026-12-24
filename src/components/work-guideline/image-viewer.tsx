@@ -42,23 +42,43 @@ export function ImageViewer({ src, alt, open, onClose, caption }: ImageViewerPro
     img.src = src;
   }, [src]);
 
-  // Reset per open, and pre-load the authorized image so the viewer shows a
-  // spinner (not a blank frame) while the signed redirect resolves.
+  const closeViewer = useCallback(() => {
+    setZoomed(false);
+    onClose();
+  }, [onClose]);
+
+  // Pre-load the authorized image while the dialog is open. The initial state
+  // is already "loading"; only the asynchronous image callbacks update it.
+  // Retry remains an explicit user action and can set the loading state safely.
   useEffect(() => {
     if (!open) return;
-    setZoomed(false);
-    retry();
-  }, [open, retry]);
+
+    let cancelled = false;
+    const image = new Image();
+    image.onload = () => {
+      if (!cancelled) setState("ready");
+    };
+    image.onerror = () => {
+      if (!cancelled) setState("error");
+    };
+    image.src = src;
+
+    return () => {
+      cancelled = true;
+      image.onload = null;
+      image.onerror = null;
+    };
+  }, [open, src]);
 
   // Escape closes; basic focus handling keeps keyboard users oriented.
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") closeViewer();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  }, [open, closeViewer]);
 
   return (
     <AnimatePresence>
@@ -89,7 +109,7 @@ export function ImageViewer({ src, alt, open, onClose, caption }: ImageViewerPro
               </button>
               <button
                 type="button"
-                onClick={onClose}
+                onClick={closeViewer}
                 aria-label="Close viewer"
                 className="grid h-11 w-11 place-items-center rounded-xl border border-white/15 bg-white/[0.06] text-white transition-colors hover:bg-white/[0.14]"
               >
@@ -102,7 +122,7 @@ export function ImageViewer({ src, alt, open, onClose, caption }: ImageViewerPro
           <div
             className="flex flex-1 items-center justify-center overflow-auto p-3 sm:p-6"
             onClick={(e) => {
-              if (e.target === e.currentTarget) onClose();
+              if (e.target === e.currentTarget) closeViewer();
             }}
           >
             {state === "loading" && (

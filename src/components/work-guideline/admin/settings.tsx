@@ -59,18 +59,35 @@ export function AdminSettings() {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
+  const fetchAdminSettings = useCallback(async () => {
+    const data = await api<{ settings: PublicSettings }>("/api/admin/settings");
+    return data.settings;
+  }, []);
+
   const load = useCallback(async () => {
     try {
-      const data = await api<{ settings: PublicSettings }>("/api/admin/settings");
-      setForm(data.settings);
+      setForm(await fetchAdminSettings());
+      setError(null);
     } catch (err) {
       setError((err as Error).message);
     }
-  }, []);
+  }, [fetchAdminSettings]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    let active = true;
+
+    fetchAdminSettings()
+      .then((settings) => {
+        if (active) setForm(settings);
+      })
+      .catch((err: unknown) => {
+        if (active) setError((err as Error).message);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [fetchAdminSettings]);
 
   if (error) return <ErrorState message={error} onRetry={load} />;
 

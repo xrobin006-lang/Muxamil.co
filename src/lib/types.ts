@@ -978,7 +978,7 @@ export type WfLibraryDTO = {
 // Social video embed on posts — attachment DTO extension
 // ---------------------------------------------------------------------------
 
-export type SocialVideoProviderDTO = 'youtube' | 'facebook' | 'instagram' | 'vimeo' | 'tiktok' | 'dailymotion' | 'twitch' | 'kick' | 'loom' | 'wistia' | 'streamable' | 'bilibili' | 'rutube' | 'pinterest' | 'googledrive' | 'archive' | 'direct' | 'external'
+export type SocialVideoProviderDTO = 'youtube' | 'facebook' | 'instagram' | 'vimeo' | 'tiktok' | 'x' | 'dailymotion' | 'twitch' | 'kick' | 'loom' | 'wistia' | 'streamable' | 'bilibili' | 'rutube' | 'pinterest' | 'googledrive' | 'archive' | 'direct' | 'external'
 
 export type SocialVideoEmbedDTO = {
   provider: SocialVideoProviderDTO

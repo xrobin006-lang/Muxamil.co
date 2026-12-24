@@ -40,24 +40,45 @@ export function AdminOverview() {
   const [queue, setQueue] = useState<QueueRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const fetchOverview = useCallback(async () => {
+    const [stats, queue] = await Promise.all([
+      api<AdminStats>("/api/admin/stats"),
+      // The action queue: everything currently waiting on an administrator
+      // (review stages + approved-awaiting-payout), newest first.
+      api<{ submissions: QueueRow[] }>("/api/admin/submissions?status=NEEDS_ACTION&page=1"),
+    ]);
+    return { stats, queue: queue.submissions.slice(0, 8) };
+  }, []);
+
   const load = useCallback(async () => {
     try {
-      const [s, q] = await Promise.all([
-        api<AdminStats>("/api/admin/stats"),
-        // The action queue: everything currently waiting on an administrator
-        // (review stages + approved-awaiting-payout), newest first.
-        api<{ submissions: QueueRow[] }>("/api/admin/submissions?status=NEEDS_ACTION&page=1"),
-      ]);
-      setStats(s);
-      setQueue(q.submissions.slice(0, 8));
+      const data = await fetchOverview();
+      setStats(data.stats);
+      setQueue(data.queue);
+      setError(null);
     } catch (err) {
       setError((err as Error).message);
     }
-  }, []);
+  }, [fetchOverview]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    let active = true;
+
+    fetchOverview()
+      .then((data) => {
+        if (!active) return;
+        setStats(data.stats);
+        setQueue(data.queue);
+        setError(null);
+      })
+      .catch((err: unknown) => {
+        if (active) setError((err as Error).message);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [fetchOverview]);
 
   if (error) return <ErrorState message={error} onRetry={load} />;
   if (!stats || !queue) return <LoadingBlock label="Loading dashboard…" />;

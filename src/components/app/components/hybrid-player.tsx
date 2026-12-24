@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import {
   AlertCircle, Loader2, Maximize2, Play, RotateCcw, Subtitles,
   CheckCircle2, Volume2, ExternalLink,
@@ -8,6 +8,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { ytErrorKind, type PlayerErrorKind } from '@/lib/learning/yt-errors'
+import { claimVideoPlayback, getActiveVideoPlayerId, releaseVideoPlayback, useVideoPlaybackActive } from '@/lib/video-playback'
 
 export type { PlayerErrorKind } from '@/lib/learning/yt-errors'
 
@@ -193,6 +194,8 @@ export function HybridPlayer({
   seekRef,
   speedRef,
 }: HybridPlayerProps) {
+  const playbackId = useId()
+  const isActive = useVideoPlaybackActive(playbackId)
   const [mode, setMode] = useState<'facade' | 'loading' | 'ready' | 'error'>('facade')
   const [err, setErr] = useState<PlayerErrorKind | null>(null)
   const [speed, setSpeed] = useState<number>(() => {
@@ -278,6 +281,7 @@ export function HybridPlayer({
       })
       return
     }
+    if (getActiveVideoPlayerId() !== playbackId) return
     if (!window.YT?.Player) {
       fail({ kind: 'network', message: 'The YouTube player API is unavailable. Check your connection and retry.', retryable: true })
       return
@@ -322,12 +326,21 @@ export function HybridPlayer({
         rel: 0,
         modestbranding: 1,
         fs: 1,
+        autoplay: 1,
         playsinline: 1,
         start: Math.max(0, Math.floor(startedAtRef.current)),
         origin: window.location.origin,
       },
       events: {
         onReady: () => {
+          if (getActiveVideoPlayerId() !== playbackId) {
+            if (playerReadyTimerRef.current !== null) {
+              window.clearTimeout(playerReadyTimerRef.current)
+              playerReadyTimerRef.current = null
+            }
+            try { ytPlayerRef.current?.pauseVideo() } catch { /* another player owns playback */ }
+            return
+          }
           if (playerReadyTimerRef.current !== null) {
             window.clearTimeout(playerReadyTimerRef.current)
             playerReadyTimerRef.current = null
@@ -433,11 +446,11 @@ export function HybridPlayer({
         retryable: true,
       })
     }
-  }, [source, speed, report, markFirstPlay, onCompleted, fail])
+  }, [source, speed, report, markFirstPlay, onCompleted, fail, playbackId])
 
   // Retry effect — replaces the self-calling closure.
   useEffect(() => {
-    if (ytRetryTick === 0) return
+    if (ytRetryTick === 0 || !isActive) return
     const wait = 1500 * retryCountRef.current
     const t = window.setTimeout(() => {
       ytPlayerRef.current?.destroy()
@@ -445,7 +458,7 @@ export function HybridPlayer({
       void initYouTube()
     }, wait)
     return () => window.clearTimeout(t)
-  }, [ytRetryTick, initYouTube])
+  }, [ytRetryTick, initYouTube, isActive])
 
   // ---- Hosted engine (native <video> inside the provider iframe shell) ----
   // Bunny/Cloudflare deliver adaptive HLS through their iframe players. For a
@@ -454,7 +467,13 @@ export function HybridPlayer({
   // embed with our overlay controls for speed/progress via the page contract.
   const hostedEmbedUrl = useMemo(() => {
     if (source.kind !== 'hosted') return null
-    return source.embedUrl
+    try {
+      const url = new URL(source.embedUrl)
+      url.searchParams.set('autoplay', 'true')
+      return url.toString()
+    } catch {
+      return source.embedUrl
+    }
   }, [source])
 
   const initHosted = useCallback(() => {
@@ -464,13 +483,21 @@ export function HybridPlayer({
 
   // ---- Engine dispatch ----------------------------------------------------
   const start = useCallback(() => {
+    claimVideoPlayback(playbackId)
     if (isYouTube) void initYouTube()
     else initHosted()
-  }, [isYouTube, initYouTube, initHosted])
+  }, [playbackId, isYouTube, initYouTube, initHosted])
+
+  useEffect(() => {
+    if (isActive) return
+    try { ytPlayerRef.current?.pauseVideo() } catch { /* player may be initializing */ }
+    videoRef.current?.pause()
+  }, [isActive])
 
   // ---- seek/speed exposure (chapters + speed control) ---------------------
   useEffect(() => {
     seekRef?.((seconds: number) => {
+      claimVideoPlayback(playbackId)
       if (isYouTube) {
         try { ytPlayerRef.current?.seekTo(seconds, true); ytPlayerRef.current?.playVideo() } catch { /* not ready */ }
       } else {
@@ -485,7 +512,7 @@ export function HybridPlayer({
       onProgress?.(seconds, lastReportRef.current.dur)
     })
     return () => seekRef?.(null)
-  }, [seekRef, isYouTube, onProgress])
+  }, [seekRef, isYouTube, onProgress, playbackId])
 
   useEffect(() => {
     speedRef?.((rate: number) => {
@@ -511,8 +538,9 @@ export function HybridPlayer({
       ytResizeObserverRef.current = null
       ytPlayerRef.current?.destroy()
       ytPlayerRef.current = null
+      releaseVideoPlayback(playbackId)
     }
-  }, [])
+  }, [playbackId])
 
   // Reset when the source changes mid-mount — the repo's derived-previous
   // pattern (setState during render is the sanctioned reset; see
@@ -594,7 +622,7 @@ export function HybridPlayer({
           <div ref={ytHostRef} className="absolute inset-0 h-full w-full" />
         </div>
 
-        {mode === 'facade' && (
+        {(mode === 'facade' || !isActive) && (
           <button
             type="button"
             onClick={start}
@@ -674,7 +702,7 @@ export function HybridPlayer({
   }
 
   // ---- FACADE (click-to-load — never autolaunch a player) -------------------
-  if (mode === 'facade') {
+  if (mode === 'facade' || !isActive) {
     return (
       <button
         type="button"

@@ -119,70 +119,89 @@ export function WorkflowView({ referenceId }: { referenceId: string }) {
   const windowHours = settings?.verification_window_hours ?? "24";
 
   // ---- Load + resolve the stage from the ACTUAL server state ----
-  const load = useCallback(async () => {
-    try {
-      const data = await api<{ submission: SubmissionDTO; paymentMethods: PaymentMethodPublic[] }>(
-        `/api/submissions/${referenceId}`,
-      );
-      setSubmission(data.submission);
-      setMethods(data.paymentMethods ?? []);
-      if (data.submission.status === "AWAITING_PAYMENT_DETAILS") {
-        // Resume a half-filled payment form if the member refreshes mid-step.
-        const key = draftKey(currentUserId, referenceId);
-        if (key) {
-          try {
-            const raw = window.sessionStorage.getItem(key);
-            if (raw) {
-              const draft = JSON.parse(raw) as PaymentDraft;
-              if (draft.methodId && data.paymentMethods?.some((m) => m.code === draft.methodId || m.id === draft.methodId)) {
-                setMethodId(draft.methodId);
-                setAccount(draft.account ?? "");
-                setAccountName(draft.accountName ?? "");
-                setStage("account");
-                return;
-              }
+  const fetchWorkflowResponse = useCallback(async () => {
+    return api<{ submission: SubmissionDTO; paymentMethods: PaymentMethodPublic[] }>(
+      `/api/submissions/${referenceId}`,
+    );
+  }, [referenceId]);
+
+  const applyWorkflowResponse = useCallback((data: { submission: SubmissionDTO; paymentMethods: PaymentMethodPublic[] }) => {
+    setSubmission(data.submission);
+    setMethods(data.paymentMethods ?? []);
+    if (data.submission.status === "AWAITING_PAYMENT_DETAILS") {
+      // Resume a half-filled payment form if the member refreshes mid-step.
+      const key = draftKey(currentUserId, referenceId);
+      if (key) {
+        try {
+          const raw = window.sessionStorage.getItem(key);
+          if (raw) {
+            const draft = JSON.parse(raw) as PaymentDraft;
+            if (draft.methodId && data.paymentMethods?.some((m) => m.code === draft.methodId || m.id === draft.methodId)) {
+              setMethodId(draft.methodId);
+              setAccount(draft.account ?? "");
+              setAccountName(draft.accountName ?? "");
+              setStage("account");
+              return;
             }
-          } catch {
-            /* corrupted draft — fall through to method selection */
-          }
-        }
-        // A fresh arrival straight from the Gmail wizard's submit action —
-        // show the one-time received confirmation above the payout steps.
-        try {
-          if (window.sessionStorage.getItem(arrivedKey(referenceId)) === "1") {
-            window.sessionStorage.removeItem(arrivedKey(referenceId));
-            setFreshArrival(true);
           }
         } catch {
-          /* cosmetic — never block the stage resolution */
+          /* corrupted draft — fall through to method selection */
         }
-        setStage("method");
-      } else if (DONE_STATUSES.includes(data.submission.status)) {
-        // Arriving straight from a wizard's final action (chained POST + PATCH)?
-        // A one-shot flag asks us to celebrate THIS completion.
-        try {
-          if (window.sessionStorage.getItem(celebrateKey(referenceId)) === "1") {
-            window.sessionStorage.removeItem(celebrateKey(referenceId));
-            setJustSaved(true);
-          }
-        } catch {
-          /* cosmetic — never block the stage resolution */
-        }
-        setStage("done");
-      } else if (TRACKING_STATUSES.includes(data.submission.status)) {
-        setStage("redirect");
-      } else {
-        // Unknown/future status — safest destination is the tracking view.
-        setStage("redirect");
       }
-    } catch (err) {
-      setLoadError((err as Error).message);
+      // A fresh arrival straight from the Gmail wizard's submit action —
+      // show the one-time received confirmation above the payout steps.
+      try {
+        if (window.sessionStorage.getItem(arrivedKey(referenceId)) === "1") {
+          window.sessionStorage.removeItem(arrivedKey(referenceId));
+          setFreshArrival(true);
+        }
+      } catch {
+        /* cosmetic — never block the stage resolution */
+      }
+      setStage("method");
+    } else if (DONE_STATUSES.includes(data.submission.status)) {
+      // Arriving straight from a wizard's final action (chained POST + PATCH)?
+      // A one-shot flag asks us to celebrate THIS completion.
+      try {
+        if (window.sessionStorage.getItem(celebrateKey(referenceId)) === "1") {
+          window.sessionStorage.removeItem(celebrateKey(referenceId));
+          setJustSaved(true);
+        }
+      } catch {
+        /* cosmetic — never block the stage resolution */
+      }
+      setStage("done");
+    } else if (TRACKING_STATUSES.includes(data.submission.status)) {
+      setStage("redirect");
+    } else {
+      // Unknown/future status — safest destination is the tracking view.
+      setStage("redirect");
     }
   }, [referenceId, currentUserId]);
 
+  const load = useCallback(async () => {
+    try {
+      applyWorkflowResponse(await fetchWorkflowResponse());
+    } catch (err) {
+      setLoadError((err as Error).message);
+    }
+  }, [fetchWorkflowResponse, applyWorkflowResponse]);
+
   useEffect(() => {
-    void load();
-  }, [load]);
+    let active = true;
+
+    fetchWorkflowResponse()
+      .then((data) => {
+        if (active) applyWorkflowResponse(data);
+      })
+      .catch((err: unknown) => {
+        if (active) setLoadError((err as Error).message);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [fetchWorkflowResponse, applyWorkflowResponse]);
 
   // Redirect terminal statuses to the full tracking experience.
   useEffect(() => {

@@ -176,32 +176,57 @@ export function GuideContent({
 // ---------------------------------------------------------------------------
 
 export function GuideView({ slug }: { slug: string }) {
-  const [guide, setGuide] = useState<GuidePublicDTO | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [missing, setMissing] = useState(false);
+  type GuideLoadResult = {
+    guide: GuidePublicDTO | null;
+    error: string | null;
+    missing: boolean;
+  };
 
-  const load = useCallback(async () => {
-    setError(null);
-    setMissing(false);
-    setGuide(null);
+  const [result, setResult] = useState<(GuideLoadResult & { slug: string }) | null>(null);
+
+  const fetchGuide = useCallback(async (): Promise<GuideLoadResult> => {
     try {
       const data = await api<{ guide: GuidePublicDTO }>(
         `/api/programs/${encodeURIComponent(slug)}/guide`,
       );
-      setGuide(data.guide);
+      return { guide: data.guide, error: null, missing: false };
     } catch (err) {
       const message = (err as Error).message ?? "";
       // Drafts and missing programs are indistinguishable from "no guide"
-      // for members — both render the calm empty state.
-      if (/no published guide|not found/i.test(message)) setMissing(true);
-      else setError(message || "Could not load this guide.");
+      // for members â€” both render the calm empty state.
+      if (/no published guide|not found/i.test(message)) {
+        return { guide: null, error: null, missing: true };
+      }
+      return {
+        guide: null,
+        error: message || "Could not load this guide.",
+        missing: false,
+      };
     }
   }, [slug]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const load = useCallback(async () => {
+    setResult(null);
+    const nextResult = await fetchGuide();
+    setResult({ slug, ...nextResult });
+  }, [fetchGuide, slug]);
 
+  useEffect(() => {
+    let active = true;
+
+    fetchGuide().then((nextResult) => {
+      if (active) setResult({ slug, ...nextResult });
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [fetchGuide, slug]);
+
+  const currentResult = result?.slug === slug ? result : null;
+  const guide = currentResult?.guide ?? null;
+  const error = currentResult?.error ?? null;
+  const missing = currentResult?.missing ?? false;
   if (error) return <ErrorState message={error} onRetry={load} />;
   if (missing) {
     return (

@@ -1,5 +1,6 @@
 'use client'
 
+import { VideoPlaybackCoordinator } from './components/video-playback-coordinator'
 import { useEffect, useRef, useState } from 'react'
 import { apiGet, apiJson, ApiError } from '@/lib/api-client'
 import { useAppStore, defaultViewFor } from '@/stores/app-store'
@@ -241,6 +242,7 @@ export default function CommHubApp() {
 
   return (
     <>
+      <VideoPlaybackCoordinator />
       <AppShell onLogout={handleLogout} />
       {/* Post opened via a shared /?post=<id> link — rendered with the exact
           same PostCard component used across the app, so it stays fully

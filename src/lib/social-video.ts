@@ -15,7 +15,7 @@ export type SocialVideoProvider =
   | 'youtube' | 'facebook' | 'instagram' | 'vimeo' | 'tiktok'
   | 'dailymotion' | 'twitch' | 'kick' | 'loom' | 'wistia'
   | 'streamable' | 'bilibili' | 'rutube' | 'pinterest'
-  | 'googledrive' | 'archive' | 'direct' | 'external'
+  | 'googledrive' | 'archive' | 'direct' | 'x' | 'external'
 
 export type SocialVideoMode = 'iframe' | 'file' | 'external'
 export type SocialVideoAspectRatio = '16:9' | '9:16' | 'auto'
@@ -235,7 +235,7 @@ export function parseSocialVideo(raw: string): SocialVideo | null {
     const code = kind ? segments[1] : null
     if (kind && code && /^[A-Za-z0-9_-]{5,30}$/.test(code)) {
       const aspectRatio: SocialVideoAspectRatio = kind === 'reel' ? '9:16' : 'auto'
-      return { provider: 'instagram', platformName: 'Instagram', mode: 'iframe', url: rawUrl, embedUrl: `https://www.instagram.com/${kind}/${code}/embed`, videoId: code, aspectRatio }
+      return { provider: 'instagram', platformName: 'Instagram', mode: 'iframe', url: rawUrl, embedUrl: `https://www.instagram.com/${kind}/${code}/embed?hidecaption=true`, videoId: code, aspectRatio }
     }
     return externalVideo(u, 'Instagram')
   }
@@ -272,15 +272,15 @@ export function parseSocialVideo(raw: string): SocialVideo | null {
     return externalVideo(u, 'TikTok')
   }
 
-  // X / Twitter public posts. The official tweet iframe renders video media
-  // where the post author/provider allows embedding.
+  // X / Twitter public posts. Use the official widgets.js embed so its own
+  // responsive sizing and inline video player handle the media on mobile.
   if (host === 'x.com' || host === 'twitter.com') {
     const statusIndex = segments.findIndex((part) => part.toLowerCase() === 'status' || part.toLowerCase() === 'statuses')
     const id = statusIndex >= 0 ? segments[statusIndex + 1] : null
     if (id && /^\d{5,30}$/.test(id)) {
-      return { provider: 'external', platformName: 'X / Twitter', mode: 'iframe', url: rawUrl, embedUrl: `https://platform.twitter.com/embed/Tweet.html?id=${id}&dnt=true&theme=dark`, videoId: id, aspectRatio: 'auto' }
+      return { provider: 'x', platformName: 'X', mode: 'iframe', url: rawUrl, embedUrl: '', videoId: id, aspectRatio: 'auto' }
     }
-    return externalVideo(u, 'X / Twitter')
+    return externalVideo(u, 'X')
   }
 
   // Reddit video posts. The official redditmedia embed includes the post's
@@ -467,7 +467,7 @@ export function parseSocialVideo(raw: string): SocialVideo | null {
 /** Labels and tints are kept separate from provider parsing for legacy rows. */
 export const SOCIAL_VIDEO_LABELS: Record<string, string> = {
   youtube: 'YouTube', facebook: 'Facebook', instagram: 'Instagram', vimeo: 'Vimeo',
-  tiktok: 'TikTok', dailymotion: 'Dailymotion', twitch: 'Twitch', kick: 'KICK',
+  tiktok: 'TikTok', x: 'X', dailymotion: 'Dailymotion', twitch: 'Twitch', kick: 'KICK',
   loom: 'Loom', wistia: 'Wistia', streamable: 'Streamable', bilibili: 'Bilibili',
   rutube: 'Rutube', pinterest: 'Pinterest', googledrive: 'Google Drive', archive: 'Internet Archive',
   direct: 'Direct video', external: 'Video platform',
@@ -476,7 +476,7 @@ export const SOCIAL_VIDEO_LABELS: Record<string, string> = {
 export const SOCIAL_VIDEO_TINT: Record<string, string> = {
   youtube: 'text-red-600 dark:text-red-400', facebook: 'text-blue-600 dark:text-blue-400',
   instagram: 'text-pink-600 dark:text-pink-400', vimeo: 'text-sky-600 dark:text-sky-400',
-  tiktok: 'text-cyan-600 dark:text-cyan-400', dailymotion: 'text-blue-600 dark:text-blue-400',
+  tiktok: 'text-cyan-600 dark:text-cyan-400', x: 'text-neutral-800 dark:text-neutral-200', dailymotion: 'text-blue-600 dark:text-blue-400',
   twitch: 'text-violet-600 dark:text-violet-400', kick: 'text-green-600 dark:text-green-400',
   loom: 'text-violet-600 dark:text-violet-400', wistia: 'text-orange-600 dark:text-orange-400',
   streamable: 'text-sky-600 dark:text-sky-400', bilibili: 'text-sky-600 dark:text-sky-400',

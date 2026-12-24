@@ -388,17 +388,19 @@ export function QuickActions({
 /** Shared WG-stats loader for the dashboard (single request, debounced refetch). */
 export function useWgStats(refreshKey: number): WgStats | null {
   const [stats, setStats] = useState<WgStats | null>(null)
-  const load = useCallback(async () => {
-    try {
-      const data = await apiGet<WgStats>('/api/work-guideline/admin/stats')
-      setStats(data)
-    } catch {
-      setStats(null) // widgets render their retry/skeleton state
-    }
-  }, [])
   useEffect(() => {
-    void load()
-  }, [load, refreshKey])
+    let active = true
+    apiGet<WgStats>('/api/work-guideline/admin/stats')
+      .then((data) => {
+        if (active) setStats(data)
+      })
+      .catch(() => {
+        if (active) setStats(null) // widgets render their retry/skeleton state
+      })
+    return () => {
+      active = false
+    }
+  }, [refreshKey])
   return stats
 }
 

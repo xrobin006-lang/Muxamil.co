@@ -103,18 +103,35 @@ export function AdminPaymentMethods() {
   const logoInputRef = useRef<HTMLInputElement>(null);
   const bannerInputRef = useRef<HTMLInputElement>(null);
 
+  const fetchPaymentMethods = useCallback(async () => {
+    const data = await api<{ paymentMethods: PaymentMethodAdmin[] }>("/api/admin/payment-methods");
+    return data.paymentMethods;
+  }, []);
+
   const load = useCallback(async () => {
     try {
-      const data = await api<{ paymentMethods: PaymentMethodAdmin[] }>("/api/admin/payment-methods");
-      setMethods(data.paymentMethods);
+      setMethods(await fetchPaymentMethods());
+      setError(null);
     } catch (err) {
       setError((err as Error).message);
     }
-  }, []);
+  }, [fetchPaymentMethods]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    let active = true;
+
+    fetchPaymentMethods()
+      .then((paymentMethods) => {
+        if (active) setMethods(paymentMethods);
+      })
+      .catch((err: unknown) => {
+        if (active) setError((err as Error).message);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [fetchPaymentMethods]);
 
   if (error) return <ErrorState message={error} onRetry={load} />;
   if (!methods) return <LoadingBlock label="Loading payment methods…" />;

@@ -1,10 +1,11 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { AlertCircle, ExternalLink, Loader2, Play, Video } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { getSocialVideoLabel, getSocialVideoTint, parseSocialVideo } from '@/lib/social-video'
 import type { SocialVideoEmbedDTO } from '@/lib/types'
+import { claimVideoPlayback, releaseVideoPlayback, useVideoPlaybackActive } from '@/lib/video-playback'
 
 const YT_ID_RE = /^[A-Za-z0-9_-]{11}$/
 
@@ -20,11 +21,70 @@ function resolvedMode(video: SocialVideoEmbedDTO): ResolvedMode {
 
 function playerSource(video: SocialVideoEmbedDTO, parentHost: string, resolvedEmbedUrl: string | null): string {
   const raw = resolvedEmbedUrl || video.embedUrl
-  if (video.provider !== 'twitch' || !raw.includes('__MUX_PARENT__')) return raw
-  return raw.replaceAll('__MUX_PARENT__', encodeURIComponent(parentHost))
+  let source = raw
+  if (video.provider === 'twitch' && source.includes('__MUX_PARENT__')) {
+    source = source.replaceAll('__MUX_PARENT__', encodeURIComponent(parentHost))
+  }
+  if (!source) return source
+
+  try {
+    const url = new URL(source)
+    // The click already came from Muxamil's Play control. These settings ask
+    // supported providers to play inline; provider/browser policy still wins.
+    if (['youtube', 'vimeo', 'facebook', 'tiktok', 'bilibili'].includes(video.provider)) {
+      url.searchParams.set('autoplay', '1')
+    } else if (video.provider === 'twitch') {
+      url.searchParams.set('autoplay', 'true')
+    }
+    if (video.provider === 'youtube') url.searchParams.set('playsinline', '1')
+    return url.toString()
+  } catch {
+    return source
+  }
 }
 
-export function SocialVideoEmbed({ video, className }: { video: SocialVideoEmbedDTO; className?: string }) {
+type XWidgetsWindow = Window & {
+  twttr?: { widgets?: { load: (container?: HTMLElement) => void } }
+}
+
+let xWidgetsPromise: Promise<void> | null = null
+
+function ensureXWidgets(): Promise<void> {
+  const target = window as XWidgetsWindow
+  if (target.twttr?.widgets?.load) return Promise.resolve()
+  if (xWidgetsPromise) return xWidgetsPromise
+
+  xWidgetsPromise = new Promise<void>((resolve, reject) => {
+    const existing = document.getElementById('mux-x-widgets') as HTMLScriptElement | null
+    if (existing) {
+      existing.addEventListener('load', () => resolve(), { once: true })
+      existing.addEventListener('error', () => reject(new Error('X widgets failed to load.')), { once: true })
+      return
+    }
+
+    const script = document.createElement('script')
+    script.id = 'mux-x-widgets'
+    script.src = 'https://platform.x.com/widgets.js'
+    script.async = true
+    script.onload = () => resolve()
+    script.onerror = () => reject(new Error('X widgets failed to load.'))
+    document.head.appendChild(script)
+  }).catch((error) => {
+    xWidgetsPromise = null
+    throw error
+  })
+
+  return xWidgetsPromise
+}
+
+export function SocialVideoEmbed(props: { video: SocialVideoEmbedDTO; className?: string }) {
+  const identity = `${props.video.url}|${props.video.thumbnailUrl ?? ''}`
+  return <SocialVideoEmbedInstance key={identity} {...props} />
+}
+
+function SocialVideoEmbedInstance({ video, className }: { video: SocialVideoEmbedDTO; className?: string }) {
+  const playbackId = useId()
+  const isActive = useVideoPlaybackActive(playbackId)
   // Re-resolve legacy persisted records at render time. Older posts may have
   // stored mode='external' + an empty embedUrl before a provider adapter was
   // added. The original URL is authoritative; never trust stale embed metadata.
@@ -43,18 +103,9 @@ export function SocialVideoEmbed({ video, className }: { video: SocialVideoEmbed
   const [resolvedEmbedUrl, setResolvedEmbedUrl] = useState<string | null>(null)
   const [resolverStatus, setResolverStatus] = useState<ResolverStatus>('idle')
   const [parentHost, setParentHost] = useState('muxamil-co.vercel.app')
+  const xEmbedRef = useRef<HTMLDivElement | null>(null)
 
-  useEffect(() => {
-    if (typeof window !== 'undefined') setParentHost(window.location.hostname)
-  }, [])
-
-  useEffect(() => {
-    setLoaded(false)
-    setFailed(false)
-    setResolvedEmbedUrl(null)
-    setResolverStatus('idle')
-    setFailedThumbnailUrl(null)
-  }, [resolvedVideo.url])
+  useEffect(() => () => releaseVideoPlayback(playbackId), [playbackId])
 
   // Facebook's public share/story/permalink URLs and TikTok short URLs need
   // provider-side canonicalization. Resolve only after the visitor presses Play
@@ -62,11 +113,10 @@ export function SocialVideoEmbed({ video, className }: { video: SocialVideoEmbed
   useEffect(() => {
     const needsMetaResolver = resolvedVideo.provider === 'facebook'
     const needsTikTokResolver = resolvedVideo.provider === 'tiktok' && !resolvedVideo.embedUrl
-    if (!loaded || (!needsMetaResolver && !needsTikTokResolver)) return
+    if (!loaded || !isActive || (!needsMetaResolver && !needsTikTokResolver)) return
 
     let cancelled = false
     const controller = new AbortController()
-    setResolverStatus('loading')
 
     fetch(`/api/video-embed?url=${encodeURIComponent(resolvedVideo.url)}`, {
       method: 'GET',
@@ -95,7 +145,33 @@ export function SocialVideoEmbed({ video, className }: { video: SocialVideoEmbed
       cancelled = true
       controller.abort()
     }
-  }, [loaded, resolvedVideo.provider, resolvedVideo.url, resolvedVideo.embedUrl])
+  }, [loaded, isActive, resolvedVideo.provider, resolvedVideo.url, resolvedVideo.embedUrl])
+
+  useEffect(() => {
+    if (!loaded || !isActive || resolvedVideo.provider !== 'x' || !xEmbedRef.current) return
+    let cancelled = false
+    const container = xEmbedRef.current
+    const restrictFullscreen = () => {
+      container.querySelectorAll('iframe').forEach((frame) => {
+        const safeAllow = 'autoplay; encrypted-media; picture-in-picture'
+        if (frame.getAttribute('allow') !== safeAllow) frame.setAttribute('allow', safeAllow)
+        if (frame.hasAttribute('allowfullscreen')) frame.removeAttribute('allowfullscreen')
+      })
+    }
+    const observer = new MutationObserver(restrictFullscreen)
+    observer.observe(container, { childList: true, subtree: true, attributes: true, attributeFilter: ['allow', 'allowfullscreen'] })
+    void ensureXWidgets().then(() => {
+      if (cancelled) return
+      ;(window as XWidgetsWindow).twttr?.widgets?.load(container)
+      restrictFullscreen()
+    }).catch(() => {
+      // Keep the original-X link available if the provider script is blocked.
+    })
+    return () => {
+      cancelled = true
+      observer.disconnect()
+    }
+  }, [loaded, isActive, resolvedVideo.provider, resolvedVideo.url])
 
   const label = getSocialVideoLabel(resolvedVideo.provider, resolvedVideo.platformName)
   const tint = getSocialVideoTint(resolvedVideo.provider)
@@ -134,7 +210,7 @@ export function SocialVideoEmbed({ video, className }: { video: SocialVideoEmbed
     return (
       <div className={cn('w-full min-w-0 overflow-hidden rounded-xl bg-black', className)}>
         {!failed ? (
-          <video src={resolvedVideo.url} controls playsInline preload="metadata" className="mx-auto block max-h-[78svh] w-full bg-black object-contain" onError={() => setFailed(true)}>
+          <video src={resolvedVideo.url} poster={thumb || undefined} controls playsInline preload="metadata" className="mx-auto block max-h-[78svh] w-full bg-black object-contain" onError={() => setFailed(true)}>
             Your browser cannot play this video. <a href={resolvedVideo.url}>Open the original file.</a>
           </video>
         ) : (
@@ -158,9 +234,9 @@ export function SocialVideoEmbed({ video, className }: { video: SocialVideoEmbed
     )
   }
 
-  if (!loaded) {
+  if (!loaded || !isActive) {
     return (
-      <button type="button" onClick={() => setLoaded(true)} style={frameStyle}
+      <button type="button" onClick={() => { setParentHost(window.location.hostname); claimVideoPlayback(playbackId); setLoaded(true) }} style={frameStyle}
         className={cn('group relative mx-auto block max-w-full overflow-hidden rounded-xl bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', className)}
         aria-label={`Play video on ${label}`}>
         {thumb && failedThumbnailUrl !== thumb ? (
@@ -186,6 +262,21 @@ export function SocialVideoEmbed({ video, className }: { video: SocialVideoEmbed
   // Once Facebook oEmbed succeeds, use its canonical iframe URL. If the public
   // oEmbed endpoint is unavailable, fall back to the official plugin URL built
   // by the resolver (never to arbitrary embed HTML supplied by a user).
+  if (resolvedVideo.provider === 'x') {
+    return (
+      <div className={cn('mx-auto w-full min-w-0 max-w-[550px] rounded-xl bg-black p-2', className)}>
+        <div ref={xEmbedRef} className="w-full min-w-0">
+          <blockquote className="twitter-tweet" data-theme="dark" data-dnt="true" data-conversation="none" data-media-max-width="550">
+            <a href={resolvedVideo.url}>View this video on X</a>
+          </blockquote>
+        </div>
+        <a href={resolvedVideo.url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex text-xs font-semibold text-white/70 underline underline-offset-4">
+          Open original video on X
+        </a>
+      </div>
+    )
+  }
+
   if (!source) {
     return (
       <div style={frameStyle} className={cn('mx-auto flex max-w-full flex-col items-center justify-center gap-2 rounded-xl bg-neutral-950 p-5 text-center text-white', className)} role="alert">

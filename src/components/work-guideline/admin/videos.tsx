@@ -1,5 +1,6 @@
 "use client";
 
+import { VideoThumbnailPicker } from "@/components/app/components/video-thumbnail-picker";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDown, ArrowUp, CheckCircle2, Clapperboard, Eye, Info, Loader2,
@@ -544,6 +545,10 @@ export function AdminVideos() {
             <div className="space-y-2">
               <Label htmlFor="s-thumb">Thumbnail URL <span className="font-normal text-muted-foreground">(optional)</span></Label>
               <Input id="s-thumb" value={form.thumbnailUrl} onChange={(e) => setForm({ ...form, thumbnailUrl: e.target.value })} className="rounded-lg text-sm" maxLength={500} placeholder="https://…/poster.jpg" />
+              <VideoThumbnailPicker
+                value={form.thumbnailUrl}
+                onChange={(url) => setForm((current) => ({ ...current, thumbnailUrl: url }))}
+              />
             </div>
 
             <label className="flex items-center gap-2.5 text-sm font-medium">

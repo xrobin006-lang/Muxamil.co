@@ -137,22 +137,43 @@ export function DashboardView() {
   const [progress, setProgress] = useState<TutorialProgressDTO[] | null>(null);
   const [progressFailed, setProgressFailed] = useState(false);
 
+  const fetchDashboardData = useCallback(async () => {
+    const [stats, programsResponse] = await Promise.all([
+      api<UserStats>("/api/stats"),
+      api<{ programs: ProgramDTO[] }>("/api/programs"),
+    ]);
+
+    return { stats, programs: programsResponse.programs };
+  }, []);
+
   const load = useCallback(async () => {
     try {
-      const [s, p] = await Promise.all([
-        api<UserStats>("/api/stats"),
-        api<{ programs: ProgramDTO[] }>("/api/programs"),
-      ]);
-      setStats(s);
-      setPrograms(p.programs);
+      const data = await fetchDashboardData();
+      setStats(data.stats);
+      setPrograms(data.programs);
+      setError(null);
     } catch (err) {
       setError((err as Error).message);
     }
-  }, []);
+  }, [fetchDashboardData]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    let active = true;
+
+    fetchDashboardData()
+      .then((data) => {
+        if (!active) return;
+        setStats(data.stats);
+        setPrograms(data.programs);
+      })
+      .catch((err: unknown) => {
+        if (active) setError((err as Error).message);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [fetchDashboardData]);
 
   useEffect(() => {
     let cancelled = false;

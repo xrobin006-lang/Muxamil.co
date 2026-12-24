@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useMemo, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import {
   AlertCircle, ArrowRight, BadgeCheck, BookOpen, Banknote, CircleDollarSign, Clock3, CirclePlay, CircleSlash, CreditCard, ExternalLink, Gift, Globe, Inbox, Loader2,
@@ -16,6 +16,7 @@ import { STATUS_LABELS, isGmailProgram, type SubmissionStatus } from "@/lib/wg/c
 import { parseAspectRatio, parseVideoUrl } from "@/lib/wg/video";
 import type { CurrencyContextPublic, ProgramDTO, StepDTO } from "@/lib/wg/types";
 import { SocialVideoEmbed } from "@/components/app/components/social-video-embed";
+import { claimVideoPlayback, releaseVideoPlayback, useVideoPlaybackActive } from "@/lib/video-playback";
 import { format, formatDistanceToNow, parseISO } from "date-fns";
 
 // ---------------------------------------------------------------------------
@@ -1445,6 +1446,7 @@ function EmbedPlayer({
   ratioH,
   fallbackHref,
   fallbackLabel,
+  poster,
   className,
 }: {
   src: string;
@@ -1453,17 +1455,36 @@ function EmbedPlayer({
   ratioH: number;
   fallbackHref: string;
   fallbackLabel: string;
+  poster?: string;
   className?: string;
 }) {
-  const [loaded, setLoaded] = useState(false);
+  const playbackId = useId();
+  const isActive = useVideoPlaybackActive(playbackId);
+  const [startedSource, setStartedSource] = useState<string | null>(null);
+  const [loadedSource, setLoadedSource] = useState<string | null>(null);
+  const [timedOutSource, setTimedOutSource] = useState<string | null>(null);
+  const activeSrc = useMemo(() => {
+    try {
+      const url = new URL(src);
+      url.searchParams.set('autoplay', '1');
+      if (url.hostname.includes('youtube')) url.searchParams.set('playsinline', '1');
+      return url.toString();
+    } catch {
+      return src;
+    }
+  }, [src]);
+  const playing = startedSource === src && isActive;
+  const loaded = loadedSource === activeSrc || timedOutSource === activeSrc;
   // Safety: never spin forever if the iframe's load event never fires (slow
   // networks). After 12s the overlay disappears and the provider's own player
   // UI — or its own restriction screen — remains visible. No false success.
   useEffect(() => {
-    setLoaded(false);
-    const t = setTimeout(() => setLoaded(true), 12000);
-    return () => clearTimeout(t);
-  }, [src]);
+    if (!playing) return;
+    const t = window.setTimeout(() => setTimedOutSource(activeSrc), 12000);
+    return () => window.clearTimeout(t);
+  }, [playing, activeSrc]);
+
+  useEffect(() => () => releaseVideoPlayback(playbackId), [playbackId]);
 
   const safeW = ratioW > 0 ? ratioW : 16;
   const safeH = ratioH > 0 ? ratioH : 9;
@@ -1472,6 +1493,34 @@ function EmbedPlayer({
   // players keep full width. The cap is expressed through a CSS variable so
   // ANY ratio works without generating dynamic Tailwind classes.
   const heightCapped = ratio <= 1;
+
+  if (!playing) {
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          claimVideoPlayback(playbackId);
+          setStartedSource(src);
+        }}
+        style={{ "--vr": `${ratio}`, aspectRatio: `${safeW} / ${safeH}` } as React.CSSProperties}
+        className={cn("group relative mx-auto block w-full max-w-full overflow-hidden rounded-2xl border border-border bg-black text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", heightCapped && "sm:max-w-[calc(72vh*var(--vr))]", className)}
+        aria-label={`Play ${fallbackLabel} video: ${title}`}
+      >
+        {poster ? (
+          <img src={poster} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-contain transition group-hover:opacity-90" />
+        ) : (
+          <span className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-gradient-to-br from-slate-950 via-neutral-950 to-violet-950">
+            <span className="text-xs font-semibold uppercase tracking-widest text-white/65">{fallbackLabel}</span>
+          </span>
+        )}
+        <span className="absolute inset-0 flex items-center justify-center">
+          <span className="flex h-14 w-14 items-center justify-center rounded-full bg-white/95 text-neutral-900 shadow-xl transition-transform group-hover:scale-110">
+            <Play className="ml-1 h-6 w-6" fill="currentColor" aria-hidden="true" />
+          </span>
+        </span>
+      </button>
+    );
+  }
 
   return (
     <figure
@@ -1484,13 +1533,13 @@ function EmbedPlayer({
     >
       <div className="relative w-full" style={{ aspectRatio: `${safeW} / ${safeH}` }}>
         <iframe
-          src={src}
+          src={activeSrc}
           title={title}
           loading="lazy"
           allow={EMBED_ALLOW}
           allowFullScreen
           referrerPolicy="strict-origin-when-cross-origin"
-          onLoad={() => setLoaded(true)}
+          onLoad={() => setLoadedSource(activeSrc)}
           className="absolute inset-0 h-full w-full border-0"
         />
         {!loaded && (
@@ -1667,6 +1716,7 @@ export function VideoPlayer({
         title={step.title}
         ratioW={ratio.w}
         ratioH={ratio.h}
+        poster={step.thumbnailUrl || `https://i.ytimg.com/vi/${parsed.videoId}/hqdefault.jpg`}
         fallbackHref={`https://www.youtube.com/watch?v=${parsed.videoId}`}
         fallbackLabel="YouTube"
         className={className}
@@ -1682,6 +1732,7 @@ export function VideoPlayer({
         title={step.title}
         ratioW={ratio.w}
         ratioH={ratio.h}
+        poster={step.thumbnailUrl}
         fallbackHref={`https://vimeo.com/${parsed.videoId}`}
         fallbackLabel="Vimeo"
         className={className}

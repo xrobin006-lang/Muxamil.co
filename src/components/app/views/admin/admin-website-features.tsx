@@ -1,5 +1,6 @@
 'use client'
 
+import { VideoThumbnailPicker } from '@/components/app/components/video-thumbnail-picker'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import {
@@ -1317,6 +1318,10 @@ export default function AdminWebsiteFeatures({ initialCreate, initialTab }: { in
                 placeholder="…or paste a platform media URL"
                 dir="ltr"
                 className="h-8 text-xs"
+              />
+              <VideoThumbnailPicker
+                value={form.thumbnailUrl}
+                onChange={(url) => setForm((f) => ({ ...f, thumbnailUrl: url }))}
               />
             </div>
 

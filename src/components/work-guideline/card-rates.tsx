@@ -206,23 +206,39 @@ export function CardRatesView() {
   const [cards, setCards] = useState<CardRatePublic[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const fetchCardRates = useCallback(async () => {
+    const data = await api<{ cards: CardRatePublic[] }>("/api/card-rates");
+    // Defensive UI guard: only genuine gift cards belong in this catalog.
+    // Gmail Rewards has its own Submit Your Gmail flow and task notice.
+    return data.cards.filter(
+      (card) => !isGmailCard(card.code) && !isGmailProgram(card.program?.slug),
+    );
+  }, []);
+
   const load = useCallback(async () => {
     setError(null);
     try {
-      const data = await api<{ cards: CardRatePublic[] }>("/api/card-rates");
-      // Defensive UI guard: only genuine gift cards belong in this catalog.
-      // Gmail Rewards has its own Submit Your Gmail flow and task notice.
-      setCards(data.cards.filter(
-        (card) => !isGmailCard(card.code) && !isGmailProgram(card.program?.slug),
-      ));
+      setCards(await fetchCardRates());
     } catch (err) {
       setError((err as Error).message);
     }
-  }, []);
+  }, [fetchCardRates]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    let active = true;
+
+    fetchCardRates()
+      .then((cards) => {
+        if (active) setCards(cards);
+      })
+      .catch((err: unknown) => {
+        if (active) setError((err as Error).message);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [fetchCardRates]);
 
   const title = settings?.card_rates_title?.trim() || "Latest Card Rates";
 

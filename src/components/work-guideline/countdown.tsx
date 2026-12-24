@@ -62,18 +62,34 @@ export function CountdownView() {
   const [data, setData] = useState<OpenResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const fetchOpenPayments = useCallback(async () => {
+    return api<OpenResponse>("/api/payments?status=OPEN&pageSize=50");
+  }, []);
+
   const load = useCallback(async () => {
+    setError(null);
     try {
-      // Every in-flight submission (open statuses only) with its server deadline.
-      setData(await api<OpenResponse>("/api/payments?status=OPEN&pageSize=50"));
+      setData(await fetchOpenPayments());
     } catch (err) {
       setError((err as Error).message);
     }
-  }, []);
+  }, [fetchOpenPayments]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    let active = true;
+
+    fetchOpenPayments()
+      .then((payments) => {
+        if (active) setData(payments);
+      })
+      .catch((err: unknown) => {
+        if (active) setError((err as Error).message);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [fetchOpenPayments]);
 
   if (error) return <ErrorState message={error} onRetry={load} />;
   if (!data) return <SkeletonBlock variant="list" rows={4} />;

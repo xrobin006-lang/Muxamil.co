@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { Bot, ChevronDown, Loader2, Sparkles } from 'lucide-react'
 import type { AiActivityItemDTO } from '@/lib/types'
 import { reactionEmoji } from '@/lib/types'
@@ -61,15 +61,17 @@ export function AiActivitySection({
     }
   }, [postId])
 
-  useEffect(() => {
-    if (open) void load()
-  }, [open, load])
+
 
   return (
     <div className="border-t px-4 py-2 sm:px-5" aria-label="AI activity">
       <button
         type="button"
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+          const nextOpen = !open
+          setOpen(nextOpen)
+          if (nextOpen) void load()
+        }}
         aria-expanded={open}
         className={cn(
           'inline-flex h-9 items-center gap-1.5 rounded-full text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
