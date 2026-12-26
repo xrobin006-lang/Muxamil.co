@@ -1,0 +1,57 @@
+name: Dependency Audit Report
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "41 3 * * 1"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/dependency-audit.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          package-manager-cache: false
+
+      - name: Capture npm audit report without blocking deployment
+        shell: bash
+        run: |
+          set +e
+          npm audit --json > npm-audit-report.json
+          audit_status=$?
+          if [ ! -s npm-audit-report.json ]; then
+            printf '{"error":"npm audit did not produce a report"}\n' > npm-audit-report.json
+          fi
+          {
+            echo "### npm audit report"
+            echo
+            echo "- npm audit exit code: ${audit_status}"
+          } >> "$GITHUB_STEP_SUMMARY"
+          # This workflow reports findings but never upgrades dependencies
+          # and never blocks the application's deployment workflow.
+          exit 0
+
+      - name: Upload dependency report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: muxamil-dependency-audit-${{ github.run_id }}
+          path: npm-audit-report.json
+          if-no-files-found: warn
+          retention-days: 14
