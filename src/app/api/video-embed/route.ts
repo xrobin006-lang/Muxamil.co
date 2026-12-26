@@ -34,13 +34,32 @@ function extractAllowedIframe(html: string, provider: 'facebook' | 'tiktok'): st
   }
 }
 
+function extractAllowedInstagramPermalink(html: string): string | null {
+  // Consume only the permalink emitted in Meta's official oEmbed markup. Never inject provider HTML.
+  const match = /\bdata-instgrm-permalink\s*=\s*(?:"([^"]+)"|'([^']+)')/i.exec(html)
+  const raw = (match?.[1] || match?.[2] || '').replace(/&amp;/g, '&').replace(/&#x2F;/g, '/')
+  if (!raw) return null
+  try {
+    const permalink = new URL(raw)
+    if (permalink.protocol !== 'https:' || !['www.instagram.com', 'instagram.com'].includes(permalink.hostname)) return null
+    const route = /^\/(p|reel|tv)\/([A-Za-z0-9_-]{5,30})\/?$/.exec(permalink.pathname)
+    if (!route) return null
+    return `https://www.instagram.com/${route[1]}/${route[2]}/`
+  } catch {
+    return null
+  }
+}
 async function fetchOEmbed(endpoint: string, originalUrl: string, maxWidth: number) {
   const graphVersion = META_GRAPH_VERSION_RE.test(META_GRAPH_VERSION) ? META_GRAPH_VERSION : 'v27.0'
   const apiUrl = new URL(`https://graph.facebook.com/${graphVersion}/${endpoint}`)
   apiUrl.searchParams.set('url', originalUrl)
   apiUrl.searchParams.set('maxwidth', String(maxWidth))
   apiUrl.searchParams.set('omitscript', 'true')
-  apiUrl.searchParams.set('useiframe', 'true')
+  if (endpoint === 'instagram_oembed') {
+    apiUrl.searchParams.set('hidecaption', 'true')
+  } else {
+    apiUrl.searchParams.set('useiframe', 'true')
+  }
 
   const response = await fetch(apiUrl, {
     method: 'GET',
@@ -72,7 +91,7 @@ export async function GET(req: NextRequest) {
   }
 
   const video = parseSocialVideo(rawUrl)
-  if (!video || !['facebook', 'tiktok'].includes(video.provider)) {
+  if (!video || !['facebook', 'instagram', 'tiktok'].includes(video.provider)) {
     return NextResponse.json({ ok: false, error: 'This provider does not use this resolver.' }, { status: 422 })
   }
 
@@ -95,6 +114,17 @@ export async function GET(req: NextRequest) {
       if (postEmbed) {
         return NextResponse.json(
           { ok: true, provider: 'facebook', embedUrl: postEmbed },
+          { headers: { 'Cache-Control': 'public, s-maxage=600, stale-while-revalidate=3600' } },
+        )
+      }
+    } else if (video.provider === 'instagram') {
+      // Meta Instagram oEmbed validates public posts/reels and returns its canonical permalink.
+      // The browser renders this permalink with Instagram's official embed.js; raw provider HTML is never injected.
+      const instagramHtml = await fetchOEmbed('instagram_oembed', video.url, 658).catch(() => null)
+      const instagramEmbed = instagramHtml ? extractAllowedInstagramPermalink(instagramHtml) : null
+      if (instagramEmbed) {
+        return NextResponse.json(
+          { ok: true, provider: 'instagram', embedUrl: instagramEmbed },
           { headers: { 'Cache-Control': 'public, s-maxage=600, stale-while-revalidate=3600' } },
         )
       }

@@ -1,4 +1,5 @@
 import { supabase, BUCKETS, storageTargetFromUrl } from '@/lib/supabase'
+import { clearPostVideoLink } from '@/lib/post-video'
 
 /**
  * Shared hard-delete cascade for official mux_posts rows.
@@ -33,6 +34,8 @@ export type CascadeSummary = {
   notifications: number
   storageRemoved: number
   storageFailed: number
+  videoMetadataCleanupSucceeded: number
+  videoMetadataCleanupFailed: number
 }
 
 type AttachmentRef = {
@@ -102,7 +105,7 @@ export async function hardDeletePosts(postIds: string[]): Promise<CascadeSummary
     return {
       posts: 0, likes: 0, views: 0, bookmarks: 0, comments: 0, commentLikes: 0,
       mentions: 0, ctaClicks: 0, attachments: 0, notifications: 0,
-      storageRemoved: 0, storageFailed: 0,
+      storageRemoved: 0, storageFailed: 0, videoMetadataCleanupSucceeded: 0, videoMetadataCleanupFailed: 0,
     }
   }
 
@@ -217,6 +220,19 @@ export async function hardDeletePosts(postIds: string[]): Promise<CascadeSummary
     }
   }
 
+  // Video-link metadata lives in KV, outside the relational cascade.
+  // Treat it as best-effort cleanup, matching the storage-object policy.
+  let videoMetadataCleanupSucceeded = 0
+  let videoMetadataCleanupFailed = 0
+  for (const postId of postIds) {
+    try {
+      await clearPostVideoLink(postId)
+      videoMetadataCleanupSucceeded += 1
+    } catch {
+      videoMetadataCleanupFailed += 1
+    }
+  }
+
   return {
     posts: postIds.length,
     likes: likeCount,
@@ -230,5 +246,7 @@ export async function hardDeletePosts(postIds: string[]): Promise<CascadeSummary
     notifications: notifDirect + notifLoose,
     storageRemoved,
     storageFailed,
+    videoMetadataCleanupSucceeded,
+    videoMetadataCleanupFailed,
   }
 }

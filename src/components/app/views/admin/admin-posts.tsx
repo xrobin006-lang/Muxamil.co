@@ -1,6 +1,7 @@
 'use client'
 
 import { VideoThumbnailPicker } from '@/components/app/components/video-thumbnail-picker'
+import { AdminPostEditorDialog } from '@/components/app/components/admin-post-editor-dialog'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import {
@@ -364,6 +365,7 @@ export default function AdminPosts() {
 
   // Edit dialog state (full composer prefill)
   const [editTarget, setEditTarget] = useState<AdminPost | null>(null)
+  const [fullEditTarget, setFullEditTarget] = useState<AdminPost | null>(null)
   const [editTitle, setEditTitle] = useState('')
   const [editContent, setEditContent] = useState('')
   const [editLinkUrl, setEditLinkUrl] = useState('')
@@ -1373,7 +1375,7 @@ export default function AdminPosts() {
                   variant="ghost"
                   size="sm"
                   className="h-7 gap-1.5 px-2 text-xs"
-                  onClick={() => openEdit(post)}
+                  onClick={() => setFullEditTarget(post)}
                   aria-label={`Edit post “${post.title}”`}
                 >
                   <Pencil className="h-3.5 w-3.5" aria-hidden="true" /> Edit
@@ -1428,6 +1430,10 @@ export default function AdminPosts() {
                 showStatus
                 onDelete={(id) => setDeleteTarget(posts.find((p) => p.id === id) ?? null)}
                 onAuthorClick={(authorId) => navigate({ name: 'user', userId: authorId })}
+                onChanged={(patch) => {
+                  setPosts((prev) => prev.map((item) => item.id === post.id ? { ...item, ...patch } : item))
+                  if (patch.status) void loadPosts(true)
+                }}
               />
             </div>
           ))}
@@ -1668,6 +1674,17 @@ export default function AdminPosts() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AdminPostEditorDialog
+        post={fullEditTarget}
+        open={!!fullEditTarget}
+        onOpenChange={(next) => !next && setFullEditTarget(null)}
+        onSaved={(updated) => {
+          setPosts((prev) => prev.map((item) => item.id === updated.id ? { ...item, ...updated } : item))
+          setFullEditTarget(null)
+          void loadPosts(true)
+        }}
+      />
 
       {/* AI reply dialog */}
       {aiTarget && (

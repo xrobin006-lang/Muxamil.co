@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server'
 import { supabase } from '@/lib/supabase'
 import { ok, guard, errors } from '@/lib/api-helpers'
 import { requireAdmin } from '@/lib/auth'
+import { getPostVideoLink } from '@/lib/post-video'
 import type { AttachmentDTO, CtaButtonDTO, PostDTO } from '@/lib/types'
 
 /** PostDTO + the admin-only display-override adjustments. */
@@ -253,13 +254,15 @@ export async function GET(req: NextRequest) {
     }
 
     const total = counts[status as keyof typeof counts] ?? counts.all
-    const posts = rows.map((r) =>
-      adminPostOut(r, {
+    const posts = await Promise.all(rows.map(async (r) => ({
+      ...adminPostOut(r, {
         commentsCount: commentsByPost.get(r.id) ?? 0,
         isLiked: likedSet.has(r.id),
         isSaved: savedSet.has(r.id),
-      })
-    )
+      }),
+      // Social-video metadata is stored separately from the post row.
+      videoLink: await getPostVideoLink(r.id),
+    })))
 
     return ok({
       posts,

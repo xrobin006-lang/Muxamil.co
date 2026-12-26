@@ -15,6 +15,10 @@ import {
   Link2,
   ExternalLink,
   Pin,
+  PinOff,
+  Pencil,
+  SlidersHorizontal,
+  EyeOff,
 } from 'lucide-react'
 import type { PostDTO, CommunityPostDTO, CtaButtonDTO } from '@/lib/types'
 import { UserAvatar } from './user-avatar'
@@ -34,6 +38,8 @@ import {
 import { Button } from '@/components/ui/button'
 import { useAppStore } from '@/stores/app-store'
 import { cn } from '@/lib/utils'
+import { AdminPostEditorDialog } from './admin-post-editor-dialog'
+import { AdminPostNumbersDialog } from './admin-post-numbers-dialog'
 
 type AnyPost =
   | (PostDTO & { kind?: 'official' })
@@ -65,7 +71,7 @@ function isLongContent(content: string): boolean {
 }
 
 export function PostCard({
-  post,
+  post: incomingPost,
   showStatus = false,
   onDelete,
   onAuthorClick,
@@ -80,12 +86,21 @@ export function PostCard({
   /** Lets parents (feed, saved…) sync optimistic engagement changes into their state. */
   onChanged?: (patch: Partial<PostDTO>) => void
 }) {
+  const [postOverride, setPostOverride] = useState<Partial<PostDTO>>({})
+  const post: AnyPost = 'author' in incomingPost
+    ? ({ ...incomingPost, ...postOverride } as PostDTO)
+    : incomingPost
+  useEffect(() => { setPostOverride({}) }, [incomingPost.id, incomingPost.updatedAt])
   const user = useAppStore((s) => s.user)
   const navigate = useAppStore((s) => s.navigate)
   const [deleting, setDeleting] = useState(false)
   const [expanded, setExpanded] = useState(false)
   const [likeBusy, setLikeBusy] = useState(false)
   const [saveBusy, setSaveBusy] = useState(false)
+  const [adminEditorOpen, setAdminEditorOpen] = useState(false)
+  const [adminNumbersOpen, setAdminNumbersOpen] = useState(false)
+  const [adminActionBusy, setAdminActionBusy] = useState(false)
+  const [hardDeleted, setHardDeleted] = useState(false)
 
   const isOfficial = 'author' in post
   const official = isOfficial ? (post as PostDTO) : null
@@ -159,6 +174,56 @@ export function PostCard({
   }, [officialId])
 
   // ---- actions ------------------------------------------------------------
+  const applyAdminPost = (updated: PostDTO) => {
+    setPostOverride(updated)
+    onChanged?.(updated)
+  }
+
+  const handleAdminPin = async () => {
+    if (!official || adminActionBusy) return
+    setAdminActionBusy(true)
+    try {
+      const result = await apiJson<{ post: PostDTO }>(`/api/posts/${official.id}`, 'PATCH', { isPinned: !official.isPinned })
+      applyAdminPost(result.post)
+      toast.success(result.post.isPinned ? 'Post pinned.' : 'Post unpinned.')
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not update the pin.')
+    } finally {
+      setAdminActionBusy(false)
+    }
+  }
+
+  const handleAdminUnpublish = async () => {
+    if (!official || adminActionBusy || deleting) return
+    if (onDelete) { await handleDelete(); return }
+    if (!window.confirm('Unpublish this post? It will be kept as a draft.')) return
+    setAdminActionBusy(true)
+    try {
+      await apiJson(`/api/posts/${official.id}`, 'DELETE')
+      applyAdminPost({ ...official, isPublished: false, status: 'draft' })
+      toast.success('Post unpublished.')
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not unpublish the post.')
+    } finally {
+      setAdminActionBusy(false)
+    }
+  }
+
+  const handleAdminHardDelete = async () => {
+    if (!official || adminActionBusy) return
+    if (!window.confirm('Permanently delete this post and its dependent records? This cannot be undone.')) return
+    setAdminActionBusy(true)
+    try {
+      await apiJson(`/api/admin/posts/${official.id}`, 'DELETE')
+      setHardDeleted(true)
+      toast.success('Post permanently deleted.')
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not permanently delete the post.')
+    } finally {
+      setAdminActionBusy(false)
+    }
+  }
+
   const handleDelete = async () => {
     if (!onDelete || deleting) return
     setDeleting(true)
@@ -251,13 +316,17 @@ export function PostCard({
     window.open(cta.url, '_blank', 'noopener,noreferrer')
   }
 
+  const canAdminManage = isOfficial && user?.role === 'admin'
   const canDelete =
     onDelete &&
     ((isOfficial && user?.role === 'admin') ||
       (!isOfficial &&
         (user?.role === 'admin' || user?.id === (post as CommunityPostDTO & { authorId?: string }).authorId)))
 
+  if (hardDeleted) return null
+
   return (
+    <>
     <article className="animate-in fade-in slide-in-from-bottom-2 duration-300 rounded-2xl border bg-card shadow-sm transition-all hover:border-primary/25 hover:shadow-md">
       {/* ------------------------------------------------ header */}
       <div className="flex items-start gap-3 p-4 pb-3 sm:p-5 sm:pb-3">
@@ -358,7 +427,29 @@ export function PostCard({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              {canDelete && (
+              {canAdminManage && (
+                <>
+                  <DropdownMenuItem onClick={() => setAdminEditorOpen(true)} disabled={adminActionBusy}>
+                    <Pencil className="mr-2 h-4 w-4" /> Edit post
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => void handleAdminPin()} disabled={adminActionBusy}>
+                    {official?.isPinned ? <PinOff className="mr-2 h-4 w-4" /> : <Pin className="mr-2 h-4 w-4" />}
+                    {official?.isPinned ? 'Unpin post' : 'Pin post'}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setAdminNumbersOpen(true)} disabled={adminActionBusy}>
+                    <SlidersHorizontal className="mr-2 h-4 w-4" /> Adjust numbers
+                  </DropdownMenuItem>
+                  {official?.isPublished ? (
+                    <DropdownMenuItem onClick={() => void handleAdminUnpublish()} disabled={adminActionBusy || deleting}>
+                      <EyeOff className="mr-2 h-4 w-4" /> Unpublish post
+                    </DropdownMenuItem>
+                  ) : null}
+                  <DropdownMenuItem onClick={() => void handleAdminHardDelete()} disabled={adminActionBusy} variant="destructive">
+                    <Trash2 className="mr-2 h-4 w-4" /> Delete forever
+                  </DropdownMenuItem>
+                </>
+              )}
+              {canDelete && !isOfficial && (
                 <DropdownMenuItem onClick={handleDelete} disabled={deleting} variant="destructive">
                   <Trash2 className="mr-2 h-4 w-4" /> Delete post
                 </DropdownMenuItem>
@@ -541,6 +632,23 @@ export function PostCard({
         </div>
       )}
     </article>
+    {canAdminManage && official ? (
+      <>
+        <AdminPostEditorDialog
+          post={official}
+          open={adminEditorOpen}
+          onOpenChange={setAdminEditorOpen}
+          onSaved={applyAdminPost}
+        />
+        <AdminPostNumbersDialog
+          post={official}
+          open={adminNumbersOpen}
+          onOpenChange={setAdminNumbersOpen}
+          onSaved={applyAdminPost}
+        />
+      </>
+    ) : null}
+    </>
   )
 }
 

@@ -87,6 +87,8 @@ export async function DELETE(_req: NextRequest, ctx: { params: Promise<{ id: str
         },
         storageRemoved: summary.storageRemoved,
         storageFailed: summary.storageFailed,
+        videoMetadataCleanupSucceeded: summary.videoMetadataCleanupSucceeded,
+        videoMetadataCleanupFailed: summary.videoMetadataCleanupFailed,
       },
     })
 

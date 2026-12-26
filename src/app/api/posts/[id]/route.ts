@@ -117,7 +117,14 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     }
     if (body.content !== undefined) {
       const content = String(body.content).trim()
-      if (!content) return fail('Post cannot be empty.')
+      const hasVideoLink = Boolean(
+        body.videoLink &&
+        typeof body.videoLink === 'object' &&
+        typeof body.videoLink.url === 'string' &&
+        body.videoLink.url.trim(),
+      )
+      const hasAttachments = Array.isArray(body.attachments) && body.attachments.length > 0
+      if (!content && !hasVideoLink && !hasAttachments) return fail('Post cannot be empty.')
       if (content.length > 8000) return fail('Post must be 8000 characters or fewer.')
       update.content = content
       update.excerpt = content.slice(0, 160)

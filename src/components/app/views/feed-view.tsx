@@ -366,6 +366,10 @@ export default function FeedView() {
       return
     }
 
+    // Keep every edited field (text, media, video, category, CTA, status) in sync.
+    setPosts((prev) => prev.map((item) => item.id === id ? { ...item, ...patch } : item))
+    setPinned((prev) => prev.map((item) => item.id === id ? { ...item, ...patch } : item))
+
     if (typeof patch.viewsCount === 'number' || typeof patch.likesCount === 'number') {
       const counts: Partial<PostDTO> = {}
       if (typeof patch.viewsCount === 'number') counts.viewsCount = patch.viewsCount
@@ -381,7 +385,7 @@ export default function FeedView() {
           setPosts((prev) => prev.filter((p) => p.id !== id))
           setPinned((prev) => {
             if (prev.some((p) => p.id === id)) return prev
-            return (found ? [found, ...prev] : prev).slice(0, MAX_PINNED)
+            return (found ? [{ ...found, ...patch }, ...prev] : prev).slice(0, MAX_PINNED)
           })
         }
       } else {
@@ -389,7 +393,7 @@ export default function FeedView() {
         if (!filtersActive && sort === 'latest') {
           const found = pinned.find((p) => p.id === id)
           if (found) {
-            setPosts((prev) => (prev.some((p) => p.id === id) ? prev : [found, ...prev]))
+            setPosts((prev) => (prev.some((p) => p.id === id) ? prev : [{ ...found, ...patch }, ...prev]))
           }
         }
       }
@@ -429,7 +433,13 @@ export default function FeedView() {
       post={post}
       onDelete={user.role === 'admin' ? handleDelete : undefined}
       onAuthorClick={(authorId) => navigate({ name: 'user', userId: authorId })}
-      onChanged={(patch) => syncPost(post.id, patch)}
+      onChanged={(patch) => {
+        syncPost(post.id, patch)
+        if (!patch.status || patch.status === 'published') {
+          setPosts((prev) => prev.map((item) => item.id === post.id ? { ...item, ...patch } : item))
+          setPinned((prev) => prev.map((item) => item.id === post.id ? { ...item, ...patch } : item))
+        }
+      }}
     />
   )
 

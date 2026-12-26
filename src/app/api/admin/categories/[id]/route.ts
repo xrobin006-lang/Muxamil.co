@@ -184,6 +184,8 @@ export async function DELETE(_req: NextRequest, ctx: { params: Promise<{ id: str
       posts: 0, likes: 0, views: 0, bookmarks: 0, comments: 0, commentLikes: 0,
       mentions: 0, ctaClicks: 0, attachments: 0, notifications: 0,
       storageRemoved: 0, storageFailed: 0,
+      videoMetadataCleanupSucceeded: 0,
+      videoMetadataCleanupFailed: 0,
     }
     if (postIds.length > 0) {
       summary = await hardDeletePosts(postIds)
@@ -213,6 +215,8 @@ export async function DELETE(_req: NextRequest, ctx: { params: Promise<{ id: str
         },
         storageRemoved: summary.storageRemoved,
         storageFailed: summary.storageFailed,
+        videoMetadataCleanupSucceeded: summary.videoMetadataCleanupSucceeded,
+        videoMetadataCleanupFailed: summary.videoMetadataCleanupFailed,
       },
     })
 

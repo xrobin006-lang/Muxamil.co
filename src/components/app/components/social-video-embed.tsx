@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { AlertCircle, ExternalLink, Loader2, Play, Video } from 'lucide-react'
+import { AlertCircle, ExternalLink, Loader2, Maximize2, Minimize2, Play, Video } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { getSocialVideoLabel, getSocialVideoTint, parseSocialVideo } from '@/lib/social-video'
 import type { SocialVideoEmbedDTO } from '@/lib/types'
@@ -77,6 +77,44 @@ function ensureXWidgets(): Promise<void> {
   return xWidgetsPromise
 }
 
+type InstagramEmbedsWindow = Window & {
+  instgrm?: { Embeds?: { process?: () => void } }
+}
+
+let instagramEmbedsPromise: Promise<void> | null = null
+
+function ensureInstagramEmbeds(): Promise<void> {
+  const target = window as InstagramEmbedsWindow
+  if (target.instgrm?.Embeds?.process) return Promise.resolve()
+  if (instagramEmbedsPromise) return instagramEmbedsPromise
+
+  instagramEmbedsPromise = new Promise<void>((resolve, reject) => {
+    const existing = document.getElementById('mux-instagram-embed') as HTMLScriptElement | null
+    const script = existing ?? document.createElement('script')
+    if (existing?.dataset.muxReady === 'true') {
+      resolve()
+      return
+    }
+    script.addEventListener('load', () => {
+      script.dataset.muxReady = 'true'
+      resolve()
+    }, { once: true })
+    script.addEventListener('error', () => reject(new Error('Instagram embed script failed to load.')), { once: true })
+    if (!existing) {
+      script.id = 'mux-instagram-embed'
+      script.src = 'https://www.instagram.com/embed.js'
+      script.async = true
+      const nonce = document.querySelector('script[nonce]')?.getAttribute('nonce')
+      if (nonce) script.nonce = nonce
+      document.head.appendChild(script)
+    }
+  }).catch((error) => {
+    instagramEmbedsPromise = null
+    throw error
+  })
+
+  return instagramEmbedsPromise
+}
 export function SocialVideoEmbed(props: { video: SocialVideoEmbedDTO; className?: string }) {
   const identity = `${props.video.url}|${props.video.thumbnailUrl ?? ''}`
   return <SocialVideoEmbedInstance key={identity} {...props} />
@@ -105,13 +143,52 @@ function SocialVideoEmbedInstance({ video, className }: { video: SocialVideoEmbe
   const [parentHost, setParentHost] = useState('muxamil-co.vercel.app')
   const xEmbedRef = useRef<HTMLDivElement | null>(null)
 
+  const instagramEmbedRef = useRef<HTMLDivElement | null>(null)
+  const [xFullscreen, setXFullscreen] = useState(false)
+  const toggleXFullscreen = async () => {
+    const target = xEmbedRef.current?.parentElement
+    if (!target) return
+    if (document.fullscreenElement === target) {
+      try { await document.exitFullscreen() } catch { /* Keep the X embed available. */ }
+      setXFullscreen(false)
+      return
+    }
+    if (xFullscreen) {
+      setXFullscreen(false)
+      return
+    }
+    try {
+      if (typeof target.requestFullscreen !== 'function') throw new Error('Fullscreen API unavailable')
+      await target.requestFullscreen()
+      setXFullscreen(true)
+    } catch {
+      // Fallback for browsers that reject element fullscreen: expand inside Muxamil.
+      setXFullscreen(true)
+    }
+  }
+  useEffect(() => {
+    if (!xFullscreen) return
+    const target = xEmbedRef.current?.parentElement
+    const onFullscreenChange = () => {
+      if (document.fullscreenElement !== target) setXFullscreen(false)
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && document.fullscreenElement !== target) setXFullscreen(false)
+    }
+    document.addEventListener('fullscreenchange', onFullscreenChange)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('fullscreenchange', onFullscreenChange)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [xFullscreen])
   useEffect(() => () => releaseVideoPlayback(playbackId), [playbackId])
 
   // Facebook's public share/story/permalink URLs and TikTok short URLs need
   // provider-side canonicalization. Resolve only after the visitor presses Play
   // to avoid making oEmbed calls for every item rendered in an infinite feed.
   useEffect(() => {
-    const needsMetaResolver = resolvedVideo.provider === 'facebook'
+    const needsMetaResolver = resolvedVideo.provider === 'facebook' || resolvedVideo.provider === 'instagram'
     const needsTikTokResolver = resolvedVideo.provider === 'tiktok' && !resolvedVideo.embedUrl
     if (!loaded || !isActive || (!needsMetaResolver && !needsTikTokResolver)) return
 
@@ -148,14 +225,29 @@ function SocialVideoEmbedInstance({ video, className }: { video: SocialVideoEmbe
   }, [loaded, isActive, resolvedVideo.provider, resolvedVideo.url, resolvedVideo.embedUrl])
 
   useEffect(() => {
+    if (!loaded || !isActive || resolvedVideo.provider !== 'instagram' || resolverStatus !== 'success' || !resolvedEmbedUrl) return
+    let cancelled = false
+    ensureInstagramEmbeds().then(() => {
+      if (cancelled) return
+      const embeds = (window as InstagramEmbedsWindow).instgrm?.Embeds
+      if (!embeds?.process) throw new Error('Instagram embed API is unavailable.')
+      // The React-rendered blockquote is committed before this effect runs.
+      embeds.process()
+    }).catch(() => {
+      if (!cancelled) setFailed(true)
+    })
+    return () => { cancelled = true }
+  }, [loaded, isActive, resolvedVideo.provider, resolverStatus, resolvedEmbedUrl])
+  useEffect(() => {
     if (!loaded || !isActive || resolvedVideo.provider !== 'x' || !xEmbedRef.current) return
     let cancelled = false
     const container = xEmbedRef.current
     const restrictFullscreen = () => {
       container.querySelectorAll('iframe').forEach((frame) => {
-        const safeAllow = 'autoplay; encrypted-media; picture-in-picture'
+        // Keep the X embed fullscreen control enabled; the host iframe must grant this feature.
+        const safeAllow = 'autoplay; encrypted-media; picture-in-picture; fullscreen; clipboard-write'
         if (frame.getAttribute('allow') !== safeAllow) frame.setAttribute('allow', safeAllow)
-        if (frame.hasAttribute('allowfullscreen')) frame.removeAttribute('allowfullscreen')
+        if (!frame.hasAttribute('allowfullscreen')) frame.setAttribute('allowfullscreen', 'true')
       })
     }
     const observer = new MutationObserver(restrictFullscreen)
@@ -177,7 +269,7 @@ function SocialVideoEmbedInstance({ video, className }: { video: SocialVideoEmbe
   const tint = getSocialVideoTint(resolvedVideo.provider)
   const thumb = resolvedVideo.thumbnailUrl ?? (resolvedVideo.provider === 'youtube' && YT_ID_RE.test(resolvedVideo.videoId)
     ? `https://i.ytimg.com/vi/${resolvedVideo.videoId}/hqdefault.jpg` : null)
-  const isProviderResolver = resolvedVideo.provider === 'facebook' || (resolvedVideo.provider === 'tiktok' && !resolvedVideo.embedUrl)
+  const isProviderResolver = resolvedVideo.provider === 'facebook' || resolvedVideo.provider === 'instagram' || (resolvedVideo.provider === 'tiktok' && !resolvedVideo.embedUrl)
   // Facebook share/post links must use the canonical iframe returned by Meta
   // oEmbed. Do not mount the guessed plugins/video.php URL while resolution is
   // pending or after it fails; that stale URL can show Facebook's false
@@ -262,14 +354,60 @@ function SocialVideoEmbedInstance({ video, className }: { video: SocialVideoEmbe
   // Once Facebook oEmbed succeeds, use its canonical iframe URL. If the public
   // oEmbed endpoint is unavailable, fall back to the official plugin URL built
   // by the resolver (never to arbitrary embed HTML supplied by a user).
+  if (resolvedVideo.provider === 'instagram') {
+    const instagramPermalink = resolvedEmbedUrl || resolvedVideo.url
+    return (
+      <div className={cn('mx-auto w-full min-w-0 max-w-[658px] overflow-hidden rounded-xl bg-black p-2', className)}>
+        <div ref={instagramEmbedRef} className="mx-auto w-full min-w-0 max-w-[658px]">
+          <blockquote
+            className="instagram-media"
+            data-instgrm-permalink={instagramPermalink}
+            data-instgrm-version="14"
+            style={{
+              background: '#fff',
+              border: 0,
+              borderRadius: '3px',
+              boxShadow: '0 0 1px 0 rgba(0,0,0,0.5), 0 1px 10px 0 rgba(0,0,0,0.15)',
+              margin: '0 auto',
+              maxWidth: '658px',
+              minWidth: 0,
+              padding: 0,
+              width: '100%',
+            }}
+          >
+            <a href={instagramPermalink} target="_blank" rel="noopener noreferrer">View this post on Instagram</a>
+          </blockquote>
+        </div>
+        <a href={resolvedVideo.url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex text-xs font-semibold text-white/70 underline underline-offset-4">
+          Open original video on Instagram
+        </a>
+      </div>
+    )
+  }
   if (resolvedVideo.provider === 'x') {
     return (
-      <div className={cn('mx-auto w-full min-w-0 max-w-[550px] rounded-xl bg-black p-2', className)}>
-        <div ref={xEmbedRef} className="w-full min-w-0">
+      <div
+        className={cn(
+          className,
+          xFullscreen
+            ? 'fixed inset-0 z-[10000] flex h-[100dvh] w-screen max-w-none flex-col justify-center overflow-y-auto rounded-none bg-black p-3'
+            : 'relative mx-auto w-full min-w-0 max-w-[550px] rounded-xl bg-black p-2',
+        )}
+      >
+        <div ref={xEmbedRef} className={cn('w-full min-w-0', xFullscreen && 'mx-auto max-h-full max-w-[900px] overflow-auto')}>
           <blockquote className="twitter-tweet" data-theme="dark" data-dnt="true" data-conversation="none" data-media-max-width="550">
             <a href={resolvedVideo.url}>View this video on X</a>
           </blockquote>
         </div>
+        <button
+          type="button"
+          onClick={() => void toggleXFullscreen()}
+          aria-label={xFullscreen ? 'Exit expanded video' : 'Expand video'}
+          title={xFullscreen ? 'Exit expanded view' : 'Expand video'}
+          className="absolute right-3 top-3 z-20 inline-flex h-9 w-9 items-center justify-center rounded-full bg-black/75 text-white ring-1 ring-white/25 hover:bg-black"
+        >
+          {xFullscreen ? <Minimize2 className="h-4 w-4" aria-hidden="true" /> : <Maximize2 className="h-4 w-4" aria-hidden="true" />}
+        </button>
         <a href={resolvedVideo.url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex text-xs font-semibold text-white/70 underline underline-offset-4">
           Open original video on X
         </a>
