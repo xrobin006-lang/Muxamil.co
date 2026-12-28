@@ -3,6 +3,7 @@
 import { db } from "@/lib/wg/db";
 import type { User } from "@/generated/wg-prisma";
 import { sendPushToUser } from "@/lib/push";
+import { after } from "next/server";
 
 function workGuidelinePushUrl(link: string): string {
   // Work Hub links are hash-router paths, not external URLs. Preserve only
@@ -22,13 +23,15 @@ export async function notifyUser(
     select: { id: true, user: { select: { supabaseUserId: true } } },
   });
   if (notification.user.supabaseUserId) {
-    // Await best-effort delivery so a serverless invocation does not end
-    // before the Web Push request has been dispatched.
-    await sendPushToUser(notification.user.supabaseUserId, {
-      title: `Muxamil Work Hub · ${title}`,
-      body: message,
-      url: workGuidelinePushUrl(link),
-      tag: `wg-${notification.id}`,
+    // Persist the in-app notification first; Web Push is non-critical and
+    // should not hold the user's request open while providers respond.
+    after(async () => {
+      await sendPushToUser(notification.user.supabaseUserId!, {
+        title: `Muxamil Work Hub · ${title}`,
+        body: message,
+        url: workGuidelinePushUrl(link),
+        tag: `wg-${notification.id}`,
+      });
     });
   }
 }
@@ -52,11 +55,13 @@ export async function notifyAdmins(
     // used by the shared push-subscription store. Never key push by the local
     // Work Hub cuid (it is intentionally not the global account identifier).
     if (admin.supabaseUserId) {
-      await sendPushToUser(admin.supabaseUserId, {
-        title: `Muxamil Work Hub · ${title}`,
-        body: message,
-        url: workGuidelinePushUrl(link),
-        tag: `wg-${notification.id}`,
+      after(async () => {
+        await sendPushToUser(admin.supabaseUserId!, {
+          title: `Muxamil Work Hub · ${title}`,
+          body: message,
+          url: workGuidelinePushUrl(link),
+          tag: `wg-${notification.id}`,
+        });
       });
     }
   }));

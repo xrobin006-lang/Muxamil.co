@@ -1,5 +1,6 @@
 import { supabase, freshId, nowIso } from '@/lib/supabase'
 import { sendPushToUser } from '@/lib/push'
+import { after } from 'next/server'
 import type { NotificationDTO, NotificationPrefsDTO } from '@/lib/types'
 import { createHash } from 'crypto'
 
@@ -173,15 +174,16 @@ export async function notifyUser(opts: {
 
   // Realtime for open tabs…
   emitRealtime({ event: 'notification:new', room: `user:${opts.userId}`, payload: dto }).catch(() => {})
-  // …and Web Push for closed ones. Dispatch is best-effort; delivery errors
-  // are logged and swallowed by sendPushToUser so they cannot break this flow.
-  // Await it before the serverless request returns;
-  // un-awaited promises can be frozen when a Vercel invocation completes.
-  await sendPushToUser(opts.userId, {
-    title: 'Muxamil.co',
-    body: dto.message,
-    url: opts.pushUrl ?? deepLinkFor(dto.type, dto.relatedId),
-    tag: dto.id,
+  // …and Web Push for closed ones. The in-app row is already saved; schedule
+  // this non-critical network delivery after the response so provider/storage
+  // latency does not delay the user's primary action.
+  after(async () => {
+    await sendPushToUser(opts.userId, {
+      title: 'Muxamil.co',
+      body: dto.message,
+      url: opts.pushUrl ?? deepLinkFor(dto.type, dto.relatedId),
+      tag: dto.id,
+    })
   })
 
   return dto
