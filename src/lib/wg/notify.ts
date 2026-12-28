@@ -2,6 +2,13 @@
 
 import { db } from "@/lib/wg/db";
 import type { User } from "@/generated/wg-prisma";
+import { sendPushToUser } from "@/lib/push";
+
+function workGuidelinePushUrl(link: string): string {
+  // Work Hub links are hash-router paths, not external URLs. Preserve only
+  // that same-origin form so a malformed DB value cannot redirect push clicks.
+  return link.startsWith("#/") ? `/work-guideline${link}` : "/work-guideline#/notifications";
+}
 
 export async function notifyUser(
   userId: string,
@@ -10,7 +17,20 @@ export async function notifyUser(
   message: string,
   link = "",
 ): Promise<void> {
-  await db.notification.create({ data: { userId, type, title, message, link } });
+  const notification = await db.notification.create({
+    data: { userId, type, title, message, link },
+    select: { id: true, user: { select: { supabaseUserId: true } } },
+  });
+  if (notification.user.supabaseUserId) {
+    // Await best-effort delivery so a serverless invocation does not end
+    // before the Web Push request has been dispatched.
+    await sendPushToUser(notification.user.supabaseUserId, {
+      title: `Muxamil Work Hub · ${title}`,
+      body: message,
+      url: workGuidelinePushUrl(link),
+      tag: `wg-${notification.id}`,
+    });
+  }
 }
 
 export async function notifyAdmins(
@@ -19,10 +39,27 @@ export async function notifyAdmins(
   message: string,
   link = "",
 ): Promise<void> {
-  const admins = await db.user.findMany({ where: { role: "ADMIN" }, select: { id: true } });
-  await Promise.all(
-    admins.map((a) => db.notification.create({ data: { userId: a.id, type, title, message, link } })),
-  );
+  const admins = await db.user.findMany({
+    where: { role: "ADMIN" },
+    select: { id: true, supabaseUserId: true },
+  });
+  await Promise.all(admins.map(async (admin) => {
+    const notification = await db.notification.create({
+      data: { userId: admin.id, type, title, message, link },
+      select: { id: true },
+    });
+    // wg_users.supabaseUserId is the same authenticated Muxamil profile ID
+    // used by the shared push-subscription store. Never key push by the local
+    // Work Hub cuid (it is intentionally not the global account identifier).
+    if (admin.supabaseUserId) {
+      await sendPushToUser(admin.supabaseUserId, {
+        title: `Muxamil Work Hub · ${title}`,
+        body: message,
+        url: workGuidelinePushUrl(link),
+        tag: `wg-${notification.id}`,
+      });
+    }
+  }));
 }
 
 export async function logAudit(
