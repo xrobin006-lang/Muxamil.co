@@ -6,6 +6,7 @@ import { apiGet } from '@/lib/api-client'
 import { Button } from '@/components/ui/button'
 import { PostVideoEmbed, isSupportedPostVideo } from './post-video-embed'
 import { useSocketEvent } from '@/hooks/use-realtime'
+import { BidiText } from './bidi-text'
 
 type Tutorial = { id: string; title: string; description: string; video_url: string; icon: string }
 type BeforeInstallPromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }> }
@@ -56,7 +57,7 @@ export function FeaturePanels() {
           <button type="button" className="flex w-full items-start justify-between gap-3 text-left" onClick={() => setOpenStatus(openStatus === item.id ? null : item.id)} aria-expanded={openStatus === item.id}>
             <span className="min-w-0"><span className="block text-sm font-semibold">{item.title}</span><span className="mt-1 block text-xs text-muted-foreground line-clamp-2">{item.content}</span></span>{openStatus === item.id ? <ChevronUp className="h-4 w-4 shrink-0"/> : <ChevronDown className="h-4 w-4 shrink-0"/>}
           </button>
-          {openStatus === item.id && <div className="mt-3 space-y-2 border-t pt-3"><p className="whitespace-pre-wrap text-sm">{item.content}</p>{item.media_url && (isSupportedPostVideo(item.media_url) ? <PostVideoEmbed url={item.media_url}/> : <img src={item.media_url} alt="Status update" loading="lazy" className="max-h-64 w-full rounded-lg object-cover"/>)}{item.link_url && <a className="text-xs font-semibold text-primary hover:underline" href={item.link_url} target="_blank" rel="noopener noreferrer">Open related link ↗</a>}</div>}
+          {openStatus === item.id && <div className="mt-3 space-y-2 border-t pt-3"><BidiText as="p" className="whitespace-pre-wrap text-sm" text={item.content} />{item.media_url && (isSupportedPostVideo(item.media_url) ? <PostVideoEmbed url={item.media_url}/> : <img src={item.media_url} alt="Status update" loading="lazy" className="max-h-64 w-full rounded-lg object-cover"/>)}{item.link_url && <a className="text-xs font-semibold text-primary hover:underline" href={item.link_url} target="_blank" rel="noopener noreferrer">Open related link ↗</a>}</div>}
         </article>)}</div>
       </section>}
       {tutorials.length > 0 && <section className="space-y-2" aria-label="Website feature tutorials">

@@ -18,6 +18,7 @@ import { EmptyState, ErrorState, LoadingBlock, ProgramLogo, formatDate } from "@
 import { parseGuideBlocks, type GuideBlock, type GuideInline } from "@/lib/wg/guide-content";
 import type { GuidePublicDTO } from "@/lib/wg/types";
 import { cn } from "@/lib/wg/utils";
+import { BidiInline } from "@/components/app/components/bidi-text";
 
 // ---------------------------------------------------------------------------
 // GuideContent — safe renderer (React elements only)
@@ -35,7 +36,7 @@ function InlineTokens({ tokens }: { tokens: GuideInline[] }) {
       {tokens.map((t, i) => {
         switch (t.kind) {
           case "bold":
-            return <strong key={i} className="font-semibold">{t.text}</strong>;
+            return <strong key={i} className="font-semibold"><BidiInline text={t.text} /></strong>;
           case "code":
             return (
               <code
@@ -61,7 +62,7 @@ function InlineTokens({ tokens }: { tokens: GuideInline[] }) {
               </a>
             );
           default:
-            return <span key={i}>{t.text}</span>;
+            return <span key={i}><BidiInline text={t.text} /></span>;
         }
       })}
     </>

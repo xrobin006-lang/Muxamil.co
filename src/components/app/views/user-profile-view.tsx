@@ -23,6 +23,7 @@ import { usePresenceStore } from '@/stores/presence-store'
 import { formatCount, formatFullDate } from '@/lib/format'
 import type { CommunityDTO } from '@/lib/types'
 import { UserAvatar } from '../components/user-avatar'
+import { BidiText } from '../components/bidi-text'
 import { VerifiedBadge } from '../components/verified-badge'
 import { EmptyState } from '../components/empty-state'
 import { ProfileBanner } from '../components/profile-banner'
@@ -333,9 +334,11 @@ export default function UserProfileView({ userId }: { userId: string }) {
             </p>
 
             {user.bio && (
-              <p className="mt-3 whitespace-pre-wrap break-words text-[15px] leading-relaxed" dir="auto">
-                {user.bio}
-              </p>
+              <BidiText
+                as="p"
+                className="mt-3 whitespace-pre-wrap break-words text-[15px] leading-relaxed"
+                text={user.bio}
+              />
             )}
 
             {/* Follow stats — compact K/M/B formatting. Normal members show

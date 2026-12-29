@@ -28,7 +28,7 @@ const CSP = [
   // eval(); React never uses eval in production, so prod stays strict.
   `script-src 'self' 'unsafe-inline' https://www.youtube.com https://s.ytimg.com${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "img-src 'self' data: blob: https://*.supabase.co https://www.google.com https://i.ytimg.com https://scontent.cdninstagram.com https://*.fbcdn.net",
+  "img-src 'self' data: blob: https://*.supabase.co https://i.postimg.cc https://www.google.com https://i.ytimg.com https://scontent.cdninstagram.com https://*.fbcdn.net",
   "media-src 'self' blob: https://*.supabase.co",
   `connect-src 'self' https://*.supabase.co wss:${isDev ? " ws:" : ""}`,
   "font-src 'self' data: https://fonts.gstatic.com",

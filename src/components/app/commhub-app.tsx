@@ -125,8 +125,30 @@ export default function CommHubApp() {
     sharedHandled.current = true
     const params = new URLSearchParams(window.location.search)
     const id = params.get('post')?.trim() ?? ''
-    // Clean the URL immediately so refreshes don't reopen the dialog.
+    const adminDestination = params.get('admin')
+    const chatIntent = params.has('chat')
+    const dmId = params.get('dm')?.trim() ?? ''
+    // Clean the URL immediately so refreshes don't reopen a push/shared view.
     window.history.replaceState(null, '', window.location.pathname)
+
+    if (adminDestination && user.role === 'admin') {
+      switch (adminDestination) {
+        case 'approvals': navigate({ name: 'admin-approvals' }); return
+        case 'orders': navigate({ name: 'admin-store', section: 'orders' }); return
+        case 'messages': navigate({ name: 'admin-messages' }); return
+        case 'moderation': navigate({ name: 'admin-moderation' }); return
+        case 'dashboard': navigate({ name: 'admin-dashboard' }); return
+        default: break
+      }
+    }
+    if (chatIntent) {
+      navigate(user.role === 'admin' ? { name: 'admin-messages' } : { name: 'chat' })
+      return
+    }
+    if (POST_ID_RE.test(dmId)) {
+      navigate({ name: 'dm', conversationId: dmId })
+      return
+    }
     if (POST_ID_RE.test(id)) {
       apiGet<{ post: PostDTO }>(`/api/posts/${id}`)
         .then((data) => {

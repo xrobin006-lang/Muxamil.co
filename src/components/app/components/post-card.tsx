@@ -33,6 +33,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { useAppStore } from '@/stores/app-store'
 import { cn } from '@/lib/utils'
+import { BidiText } from './bidi-text'
 
 type AnyPost =
   | (PostDTO & { kind?: 'official' })
@@ -357,23 +358,24 @@ export function PostCard({
       {/* ------------------------------------------------ title + content */}
       {post.title && (
         <div className={cn('px-4 sm:px-5', post.content ? 'pb-2.5' : 'pb-1')}>
-          <h3 className="text-lg font-semibold leading-snug tracking-tight" dir="auto">
-            {post.title}
-          </h3>
+          <BidiText
+            as="h3"
+            className="text-lg font-semibold leading-snug tracking-tight"
+            text={post.title}
+          />
         </div>
       )}
 
       {post.content && (
         <div className={cn('px-4 sm:px-5', isOfficial ? 'pb-2.5' : '')}>
-          <p
+          <BidiText
+            as="p"
             className={cn(
               'whitespace-pre-wrap break-words text-[15px] leading-relaxed text-foreground/90',
               isOfficial && !expanded && isLongContent(post.content) && 'line-clamp-6',
             )}
-            dir="auto"
-          >
-            {post.content}
-          </p>
+            text={post.content}
+          />
           {isOfficial && isLongContent(post.content) && (
             <button
               type="button"

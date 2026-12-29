@@ -37,6 +37,7 @@ import { timeAgo } from '@/lib/format'
 import type { NotificationDTO } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { EmptyState } from '../components/empty-state'
+import { PushNotificationsCard } from '../components/push-notifications-card'
 
 type NotificationsResponse = {
   notifications: NotificationDTO[]
@@ -235,6 +236,7 @@ export default function NotificationsView() {
 
   return (
     <div className="space-y-4">
+      <PushNotificationsCard />
       {/* Toolbar */}
       <div className="flex items-center justify-between gap-3 rounded-2xl border bg-card p-3 shadow-sm sm:p-4">
         <p className="min-w-0 truncate text-sm text-muted-foreground" aria-live="polite">

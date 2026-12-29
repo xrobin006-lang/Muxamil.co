@@ -12,6 +12,7 @@ import { useSocketEvent } from '@/hooks/use-realtime'
 import { formatFullDate } from '@/lib/format'
 import type { CommunityDTO, CommunityPostDTO } from '@/lib/types'
 import { UserAvatar } from '../components/user-avatar'
+import { BidiText } from '../components/bidi-text'
 import { VerifiedBadge } from '../components/verified-badge'
 import { EmptyState } from '../components/empty-state'
 import { PostCard } from '../components/post-card'
@@ -248,13 +249,13 @@ export default function CommunityView({ communityId }: { communityId: string }) 
         <div className="px-4 pb-5 sm:px-6">
           <div className="-mt-10 sm:-mt-12">
             <UserAvatar name={community.name} url={community.avatarUrl} size="lg" className="ring-4 ring-card" />
-            <h2 className="mt-3 text-xl font-bold tracking-tight sm:text-2xl" dir="auto">
-              {community.name}
-            </h2>
+            <BidiText as="h2" className="mt-3 text-xl font-bold tracking-tight sm:text-2xl" text={community.name} />
             {community.description && (
-              <p className="mt-1.5 max-w-2xl whitespace-pre-wrap break-words text-sm leading-relaxed text-muted-foreground" dir="auto">
-                {community.description}
-              </p>
+              <BidiText
+                as="p"
+                className="mt-1.5 max-w-2xl whitespace-pre-wrap break-words text-sm leading-relaxed text-muted-foreground"
+                text={community.description}
+              />
             )}
 
             <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">

@@ -16,6 +16,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
+import { BidiText } from '../components/bidi-text'
 import { apiGet } from '@/lib/api-client'
 import { useAppStore } from '@/stores/app-store'
 import type { ProjectDTO } from '@/lib/types'
@@ -337,12 +338,11 @@ export default function ProjectView({ projectSlug }: { projectSlug: string }) {
         <section aria-labelledby="project-overview" className="space-y-3 rise-in" style={{ animationDelay: '100ms' }}>
           <SectionHeading id="project-overview">Overview</SectionHeading>
           <div className="rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
-            <p
+            <BidiText
+              as="p"
               className="whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground/90"
-              dir="auto"
-            >
-              {project.description}
-            </p>
+              text={project.description}
+            />
           </div>
         </section>
       )}

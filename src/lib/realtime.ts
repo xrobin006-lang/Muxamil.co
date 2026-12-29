@@ -1,5 +1,6 @@
 import { supabase, freshId, nowIso } from '@/lib/supabase'
 import { sendPushToUser } from '@/lib/push'
+import { after } from 'next/server'
 import type { NotificationDTO, NotificationPrefsDTO } from '@/lib/types'
 import { createHash } from 'crypto'
 
@@ -121,6 +122,8 @@ function deepLinkFor(type: string, entityId: string | null): string {
     case 'message':
     case 'admin_reply':
       return entityId ? `/?chat=${entityId}` : '/?chat=1'
+    case 'dm':
+      return entityId ? `/?dm=${encodeURIComponent(entityId)}` : '/?view=feed'
     case 'new_tutorial':
       // Learning Hub: deep-link into the tutorial watch view (the app-shell
       // handles the ?tutorial= param on load).
@@ -137,6 +140,8 @@ export async function notifyUser(opts: {
   relatedId?: string
   entitySlug?: string
   actorId?: string
+  /** Optional same-origin destination for role-specific push alerts. */
+  pushUrl?: string
 }): Promise<NotificationDTO | null> {
   // Respect the recipient's preferences before writing anything.
   const pref = prefForType(opts.type)
@@ -169,15 +174,31 @@ export async function notifyUser(opts: {
 
   // Realtime for open tabs…
   emitRealtime({ event: 'notification:new', room: `user:${opts.userId}`, payload: dto }).catch(() => {})
-  // …and Web Push for closed ones. Fire-and-forget by design.
-  sendPushToUser(opts.userId, {
-    title: 'Muxamil.co',
-    body: dto.message,
-    url: deepLinkFor(dto.type, dto.relatedId),
-    tag: dto.id,
-  }).catch(() => {})
+  // …and Web Push for closed ones. The in-app row is already saved; schedule
+  // this non-critical network delivery after the response so provider/storage
+  // latency does not delay the user's primary action.
+  after(async () => {
+    await sendPushToUser(opts.userId, {
+      title: 'Muxamil.co',
+      body: dto.message,
+      url: opts.pushUrl ?? deepLinkFor(dto.type, dto.relatedId),
+      tag: dto.id,
+    })
+  })
 
   return dto
+}
+
+function adminPushUrlFor(type: string): string {
+  switch (type) {
+    case 'community_post': return '/?admin=approvals'
+    case 'store-order':
+    case 'store-payment': return '/?admin=orders'
+    case 'store-report':
+    case 'report': return '/?admin=moderation'
+    case 'message': return '/?admin=messages'
+    default: return '/?admin=dashboard'
+  }
 }
 
 export async function notifyAdmins(opts: {
@@ -199,6 +220,7 @@ export async function notifyAdmins(opts: {
       message: opts.message,
       relatedId: opts.relatedId,
       actorId: opts.actorId,
+      pushUrl: adminPushUrlFor(opts.type),
     })
   }
 }

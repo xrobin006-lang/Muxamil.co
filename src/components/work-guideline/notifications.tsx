@@ -14,6 +14,7 @@ import { EmptyState, ErrorState, LoadingBlock, timeAgo } from "@/components/work
 import type { NotificationDTO } from "@/lib/wg/types";
 import { cn } from "@/lib/wg/utils";
 import { toast } from "sonner";
+import { PushNotificationsCard } from "@/components/app/components/push-notifications-card";
 
 const ICONS: Record<string, { icon: React.ComponentType<{ className?: string }>; cls: string }> = {
   SUBMISSION_RECEIVED: { icon: FileText, cls: "text-sky-600 border-sky-200 bg-sky-50" },
@@ -70,6 +71,7 @@ export function NotificationsView() {
 
   return (
     <div className="animate-fade-up mx-auto max-w-3xl space-y-6">
+      <PushNotificationsCard />
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="font-display text-3xl font-extrabold tracking-tight text-brand">Notifications</h1>
@@ -128,7 +130,7 @@ export function NotificationsView() {
 
       <p className="flex items-center justify-center gap-2 text-xs text-muted-foreground/70">
         <Settings2 className="h-3.5 w-3.5" />
-        In-app notifications only — email delivery activates once an email provider is configured for this deployment.
+        In-app alerts are saved in your account. Browser push alerts are available on supported devices when enabled above.
       </p>
     </div>
   );

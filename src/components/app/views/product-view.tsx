@@ -36,6 +36,7 @@ import {
 } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
+import { BidiText } from '../components/bidi-text'
 import { apiGet, apiJson } from '@/lib/api-client'
 import { useAppStore } from '@/stores/app-store'
 import { useSocketEvent } from '@/hooks/use-realtime'
@@ -917,12 +918,11 @@ function ProductPage({ productSlug }: { productSlug: string }) {
                 {currentTab === 'description' && (
                   <div className="space-y-5">
                     {product.description ? (
-                      <p
+                      <BidiText
+                        as="p"
                         className="whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-300"
-                        dir="auto"
-                      >
-                        {product.description}
-                      </p>
+                        text={product.description}
+                      />
                     ) : (
                       <p className="text-sm text-slate-500">No description provided yet.</p>
                     )}
@@ -946,12 +946,11 @@ function ProductPage({ productSlug }: { productSlug: string }) {
                         <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                           🚚 Delivery Information
                         </h3>
-                        <p
+                        <BidiText
+                          as="p"
                           className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-300"
-                          dir="auto"
-                        >
-                          {product.deliveryInfo}
-                        </p>
+                          text={product.deliveryInfo}
+                        />
                       </div>
                     )}
 
@@ -961,12 +960,11 @@ function ProductPage({ productSlug }: { productSlug: string }) {
                           <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
                           Terms &amp; Disclaimer
                         </h3>
-                        <p
+                        <BidiText
+                          as="p"
                           className="mt-2 whitespace-pre-wrap break-words leading-relaxed text-amber-100/90"
-                          dir="auto"
-                        >
-                          {product.terms}
-                        </p>
+                          text={product.terms}
+                        />
                       </div>
                     )}
 

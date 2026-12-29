@@ -290,11 +290,13 @@ function ResetForm({ initialEmail, initialCode, notice }: { initialEmail: string
 export function ForgotPasswordView() {
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [result, setResult] = useState<{ mode: string; resetCode?: string; message: string } | null>(null);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
+    setErrorMessage(null);
     try {
       const data = await api<{ mode: string; resetCode?: string; message: string }>("/api/auth/forgot-password", {
         method: "POST",
@@ -302,7 +304,9 @@ export function ForgotPasswordView() {
       });
       setResult(data);
     } catch (err) {
-      toast.error((err as Error).message);
+      const message = (err as Error).message;
+      setErrorMessage(message);
+      toast.error(message);
     } finally {
       setBusy(false);
     }
@@ -312,6 +316,12 @@ export function ForgotPasswordView() {
     <AuthLayout title="Reset your password" subtitle="Enter your account email and we will help you recover access.">
       {!result ? (
         <form onSubmit={submit} className="space-y-5">
+          {errorMessage && (
+            <Alert variant="destructive" className="rounded-xl">
+              <AlertCircle className="h-4 w-4" />
+              <AlertDescription className="text-sm leading-relaxed">{errorMessage}</AlertDescription>
+            </Alert>
+          )}
           <Field label="Email">
             <div className="relative">
               <Mail className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
