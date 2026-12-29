@@ -18,6 +18,7 @@ import {
 import { apiGet, apiJson } from '@/lib/api-client'
 import { useAppStore } from '@/stores/app-store'
 import { cn } from '@/lib/utils'
+import { BidiText } from '../components/bidi-text'
 import type { WfVideoDTO } from '@/lib/types'
 
 /**
@@ -351,9 +352,11 @@ export default function WebsiteFeatureVideoView({ slug }: { slug: string }) {
             <NotebookPen className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
             About this tutorial
           </h2>
-          <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground" dir="auto">
-            {video.fullDescription}
-          </p>
+          <BidiText
+            as="p"
+            className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground"
+            text={video.fullDescription}
+          />
         </div>
       )}
 

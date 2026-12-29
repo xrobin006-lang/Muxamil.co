@@ -35,6 +35,7 @@ import { VerifiedBadge } from '../../components/verified-badge'
 import { MediaRenderer } from '../../components/media-renderer'
 import { EmptyState } from '../../components/empty-state'
 import { cn } from '@/lib/utils'
+import { BidiText } from '../../components/bidi-text'
 
 type PendingPost = {
   id: string
@@ -248,9 +249,11 @@ export default function AdminApprovals() {
               </div>
 
               {post.title && (
-                <h3 className="mt-3 text-base font-semibold leading-snug" dir="auto">
-                  {post.title}
-                </h3>
+                <BidiText
+                  as="h3"
+                  className="mt-3 text-base font-semibold leading-snug"
+                  text={post.title}
+                />
               )}
 
               {post.content && (() => {
@@ -258,15 +261,14 @@ export default function AdminApprovals() {
                 const expanded = expandedIds.has(post.id)
                 return (
                   <div className="mt-2">
-                    <div
+                    <BidiText
+                      as="div"
                       className={cn(
                         'whitespace-pre-wrap break-words text-[15px] leading-relaxed',
                         isLong && !expanded && 'line-clamp-6',
                       )}
-                      dir="auto"
-                    >
-                      {post.content}
-                    </div>
+                      text={post.content}
+                    />
                     {isLong && (
                       <button
                         type="button"

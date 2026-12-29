@@ -24,6 +24,7 @@ import {
 import { apiJson } from '@/lib/api-client'
 import { timeAgo } from '@/lib/pkt'
 import { cn } from '@/lib/utils'
+import { BidiText } from './bidi-text'
 import type { StatusGroupDTO, StatusItemDTO, StatusViewerDTO } from '@/lib/types'
 import { parseYouTubeUrl } from '@/lib/youtube'
 
@@ -341,16 +342,15 @@ export function StatusViewer({ groups, startGroupIndex, startItem = 0, open, onC
               className="flex h-full w-full items-center justify-center p-8 text-center"
               style={{ backgroundColor: item.textBg || '#0f172a' }}
             >
-              <p
-                dir="auto"
+              <BidiText
+                as="p"
                 className={cn(
                   'max-w-lg whitespace-pre-wrap text-xl font-semibold leading-relaxed sm:text-2xl',
                   item.textBg ? 'text-white' : 'text-white',
                 )}
                 style={{ textAlign: item.textAlign || 'center' }}
-              >
-                {item.text}
-              </p>
+                text={item.text ?? ''}
+              />
             </div>
           )}
 
@@ -360,13 +360,17 @@ export function StatusViewer({ groups, startGroupIndex, startItem = 0, open, onC
                 <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/10">
                   <Link2 className="h-6 w-6 text-white" />
                 </div>
-                <h3 className="mt-4 line-clamp-2 text-lg font-semibold text-white" dir="auto">
-                  {item.linkTitle || 'Shared link'}
-                </h3>
+                <BidiText
+                  as="h3"
+                  className="mt-4 line-clamp-2 text-lg font-semibold text-white"
+                  text={item.linkTitle || 'Shared link'}
+                />
                 {item.linkDesc && (
-                  <p className="mt-1.5 line-clamp-3 text-sm text-white/70" dir="auto">
-                    {item.linkDesc}
-                  </p>
+                  <BidiText
+                    as="p"
+                    className="mt-1.5 line-clamp-3 text-sm text-white/70"
+                    text={item.linkDesc}
+                  />
                 )}
                 <a
                   href={item.linkUrl}
@@ -402,9 +406,12 @@ export function StatusViewer({ groups, startGroupIndex, startItem = 0, open, onC
           {/* Caption */}
           {item.caption && item.kind !== 'text' && (
             <div className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/85 to-transparent p-4 pt-12">
-              <p className="mx-auto max-w-xl whitespace-pre-wrap text-center text-sm text-white" dir="auto">
-                {item.caption}
-              </p>
+              <BidiText
+                as="p"
+                className="mx-auto max-w-xl whitespace-pre-wrap text-center text-sm text-white"
+                style={{ textAlign: "center" }}
+                text={item.caption}
+              />
             </div>
           )}
 

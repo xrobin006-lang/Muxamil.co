@@ -6,6 +6,7 @@ import { apiJson } from '@/lib/api-client'
 import { useAppStore } from '@/stores/app-store'
 import type { MentionUserDTO } from '@/lib/types'
 import { cn } from '@/lib/utils'
+import { BidiInline, getBidiDirection } from '../bidi-text'
 
 /**
  * Professional message text rendering:
@@ -238,8 +239,11 @@ export function MessageText({
   const openProfile = onOpenProfile ?? ((userId: string) => navigate({ name: 'user', userId }))
 
   return (
-    <span className={cn('whitespace-pre-wrap break-words', className)} dir="auto">
+    <span className={cn('whitespace-pre-wrap break-words bidi-copy', `bidi-copy-${getBidiDirection(text)}`, className)} dir={getBidiDirection(text)}>
       {segments.map((seg, i) => {
+        if (seg.kind === 'text') {
+          return <BidiInline key={i} text={seg.text} />
+        }
         if (seg.kind === 'url') {
           return (
             <a
@@ -247,7 +251,8 @@ export function MessageText({
               href={seg.url}
               target="_blank"
               rel="noopener noreferrer nofollow"
-              className="font-medium underline underline-offset-2 hover:opacity-80"
+              className="bidi-ltr-run font-medium underline underline-offset-2 hover:opacity-80"
+              dir="ltr"
               onClick={(e) => e.stopPropagation()}
             >
               {seg.url.length > 48 ? `${seg.url.slice(0, 45)}…` : seg.url}
@@ -261,7 +266,8 @@ export function MessageText({
               <button
                 key={i}
                 type="button"
-                className="font-semibold underline decoration-1 underline-offset-2 hover:opacity-80"
+                className="bidi-ltr-run font-semibold underline decoration-1 underline-offset-2 hover:opacity-80"
+                dir="ltr"
                 onClick={(e) => {
                   e.stopPropagation()
                   openProfile(user.id)
@@ -271,10 +277,12 @@ export function MessageText({
               </button>
             )
           }
-          // Unknown username (or not yet resolved) → literal text, never a fake link.
-          return <span key={i}>@{seg.token}</span>
+          // Unknown username (or not yet resolved) → literal LTR token, never a fake link.
+          return <bdi key={i} dir="ltr" className="bidi-ltr-run">@{seg.token}</bdi>
         }
-        return <span key={i}>{seg.text}</span>
+        // All Segment variants are handled above. Keep an explicit null fallback
+        // instead of reading a property from TypeScript's never type.
+        return null
       })}
       {firstUrl && <LinkCard url={firstUrl} isOwn={!!linkPreviewOwn} />}
     </span>

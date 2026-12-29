@@ -45,6 +45,7 @@ import { formatBytes, formatFullDate } from '@/lib/format'
 import type { CommunityDTO, CommunityPostDTO } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { UserAvatar } from '../components/user-avatar'
+import { BidiText } from '../components/bidi-text'
 import { EmptyState } from '../components/empty-state'
 import { PostCard } from '../components/post-card'
 import { StatusBadge } from '../components/status-badge'
@@ -852,9 +853,7 @@ export default function MyCommunityView() {
             </div>
           </div>
 
-          <h2 className="mt-3 text-xl font-bold tracking-tight sm:text-2xl" dir="auto">
-            {community.name}
-          </h2>
+          <BidiText as="h2" className="mt-3 text-xl font-bold tracking-tight sm:text-2xl" text={community.name} />
           {community.description && (
             <p className="mt-1.5 max-w-2xl whitespace-pre-wrap break-words text-sm leading-relaxed text-muted-foreground" dir="auto">
               {community.description}

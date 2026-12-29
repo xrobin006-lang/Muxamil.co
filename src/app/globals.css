@@ -133,6 +133,36 @@
   --sidebar-ring: oklch(0.696 0.14 162.48);
 }
 
+/* ------------------------------------------------------------------------
+ * MIXED URDU / ENGLISH TEXT
+ * Direction is selected from the actual script in a content block rather
+ * than from its first Latin word. Inline <bdi> runs keep English products,
+ * methods, URLs and numbers in their natural LTR order inside Urdu copy.
+ * ------------------------------------------------------------------------ */
+.bidi-copy {
+  unicode-bidi: isolate;
+  min-width: 0;
+}
+.bidi-copy-rtl {
+  direction: rtl;
+  text-align: right;
+}
+.bidi-copy-ltr {
+  direction: ltr;
+  text-align: left;
+}
+.bidi-ltr-run {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+/* Guide Notes also use the same explicit RTL treatment for Arabic-script
+   paragraphs while the inline renderer isolates embedded English phrases. */
+.wg-root .guide-urdu {
+  direction: rtl;
+  text-align: right;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -730,6 +760,8 @@
 /* Member-facing guide links — consistent Muxamil emerald, always explicit
  * LTR and bidi-isolated (dir="ltr" on the anchor), and visibly underlined. */
 .wg-root .guide-link{
+  direction: ltr;
+  unicode-bidi: isolate;
   color: var(--primary);
   font-weight: 500;
   text-decoration: underline;

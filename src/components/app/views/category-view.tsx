@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Separator } from '@/components/ui/separator'
 import { cn } from '@/lib/utils'
+import { BidiText } from '../components/bidi-text'
 import { apiGet } from '@/lib/api-client'
 import { iconFor } from '@/lib/category-icons'
 import { useAppStore } from '@/stores/app-store'
@@ -323,17 +324,14 @@ export default function CategoryView({ categorySlug }: { categorySlug: string })
               style={{ backgroundColor: category.color || 'var(--primary)' }}
               aria-hidden="true"
             />
-            <span className="min-w-0 break-words" dir="auto">
-              {category.name}
-            </span>
+            <BidiText as="span" className="min-w-0 break-words" text={category.name} />
           </h1>
           {category.description && (
-            <p
+            <BidiText
+              as="p"
               className="mt-2 max-w-2xl whitespace-pre-wrap break-words text-sm leading-relaxed text-muted-foreground"
-              dir="auto"
-            >
-              {category.description}
-            </p>
+              text={category.description}
+            />
           )}
         </div>
       </section>

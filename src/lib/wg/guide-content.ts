@@ -285,7 +285,10 @@ export type GuideBlock =
 function toPiece(text: string): GuidePiece {
   return {
     tokens: tokenizeInline(text),
-    dir: detectDirection(text),
+    // Any Arabic-script content makes the paragraph RTL, even when a mixed
+    // heading begins with an English term. Inline English runs are isolated
+    // by the shared BidiInline renderer.
+    dir: hasArabicScript(text) ? "rtl" : detectDirection(text),
     urdu: hasArabicScript(text),
   };
 }

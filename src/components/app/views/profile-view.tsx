@@ -28,6 +28,7 @@ import { useAppStore } from '@/stores/app-store'
 import { formatCount, formatFullDate } from '@/lib/format'
 import type { CommunityDTO, CommunityPostDTO, SessionUser } from '@/lib/types'
 import { UserAvatar } from '../components/user-avatar'
+import { BidiText } from '../components/bidi-text'
 import { VerifiedBadge } from '../components/verified-badge'
 import { ProfileBanner } from '../components/profile-banner'
 import { ImageEditorDialog, type ImageFit } from '../components/image-editor'
@@ -585,9 +586,11 @@ export default function ProfileView() {
             <p className="mt-0.5 text-sm text-muted-foreground">@{user.username}</p>
 
             {user.bio && (
-              <p className="mt-3 whitespace-pre-wrap break-words text-[15px] leading-relaxed" dir="auto">
-                {user.bio}
-              </p>
+              <BidiText
+                as="p"
+                className="mt-3 whitespace-pre-wrap break-words text-[15px] leading-relaxed"
+                text={user.bio}
+              />
             )}
 
             <div className="mt-4 flex flex-wrap gap-2">
