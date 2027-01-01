@@ -150,5 +150,18 @@ jobs:
           test "$authorized_status" = "200"
           grep -q '"ok":true' /tmp/realtime-authorized.json
 
-      - name: Build
+      - name: Build (with isolated dummy configuration)
+        env:
+          # These values exist only inside this CI process. They let Next.js
+          # evaluate server modules during build without connecting to the
+          # production Supabase project or requiring any real credentials.
+          NEXT_PUBLIC_SUPABASE_URL: "https://supabase-ci.invalid"
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "ci-only-dummy-publishable-key"
+          SUPABASE_SECRET_KEY: "ci-only-dummy-service-key"
+          SESSION_SECRET: "ci-only-session-secret-0000000000000000000000000000000000000000000000000000000000000000"
+          INTERNAL_API_KEY: "ci-only-internal-api-key-0000000000000000000000000000000000000000000000000000000000000000"
+          NEXT_PUBLIC_SITE_URL: "https://muxamil-ci.invalid"
+          DATABASE_URL: "file:./db/ci.db"
+          WORK_GUIDELINE_DATABASE_URL: "postgresql://ci:ci@127.0.0.1:5432/ci?schema=public"
+          WORK_GUIDELINE_DIRECT_URL: "postgresql://ci:ci@127.0.0.1:5432/ci?schema=public"
         run: npm run build
