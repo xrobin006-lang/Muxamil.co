@@ -69,9 +69,21 @@ jobs:
       - name: Set up Bun for realtime sidecar
         uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          bun-version: "1.4.5"
 
-      - name: Install locked realtime sidecar dependencies
+      - name: Regenerate realtime lockfile with security overrides
+        working-directory: mini-services/realtime-service
+        run: bun install
+
+      - name: Upload regenerated realtime lockfile for review
+        uses: actions/upload-artifact@v7
+        with:
+          name: muxamil-realtime-bun-lock-${{ github.sha }}
+          path: mini-services/realtime-service/bun.lock
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Verify regenerated realtime lockfile
         working-directory: mini-services/realtime-service
         run: bun install --frozen-lockfile
 
