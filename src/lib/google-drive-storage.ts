@@ -306,8 +306,50 @@ function mediaSignature(connection: DriveConnection, fileId: string): string {
     .update(`muxamil-drive-media:v1:${connection.connectionKey}:${fileId}`).digest('base64url')
 }
 
+/**
+ * Resolve permanent media links to the canonical site origin. Attachment
+ * schemas require absolute HTTP(S) URLs; relative paths are not valid when
+ * persisted in post/community records. Prefer the public site URL, then the
+ * OAuth callback origin (same app host), then Vercel's production hostname.
+ */
+function getPublicMediaOrigin(): string {
+  const candidates = [
+    process.env.NEXT_PUBLIC_SITE_URL?.trim(),
+    process.env.GOOGLE_DRIVE_REDIRECT_URI?.trim(),
+  ]
+
+  for (const candidate of candidates) {
+    if (!candidate) continue
+    try {
+      const parsed = new URL(candidate)
+      if (
+        parsed.protocol === 'https:' ||
+        (parsed.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(parsed.hostname))
+      ) return parsed.origin
+    } catch {
+      // Try the next trusted, server-configured origin.
+    }
+  }
+
+  const productionHost = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim()
+  if (productionHost) {
+    try {
+      const parsed = new URL(
+        /^[a-z][a-z0-9+.-]*:\/\//i.test(productionHost) ? productionHost : `https://${productionHost}`
+      )
+      if (parsed.protocol === 'https:') return parsed.origin
+    } catch {
+      // Fall through to the configured app's stable production alias.
+    }
+  }
+
+  if (process.env.NODE_ENV !== 'production') return 'http://localhost:3000'
+  return 'https://muxamil-co.vercel.app'
+}
+
 export function buildGoogleDriveMediaUrl(connection: DriveConnection, fileId: string): string {
-  return `/api/media/drive/${encodeURIComponent(connection.connectionKey)}/${encodeURIComponent(fileId)}?sig=${encodeURIComponent(mediaSignature(connection, fileId))}`
+  const path = `/api/media/drive/${encodeURIComponent(connection.connectionKey)}/${encodeURIComponent(fileId)}?sig=${encodeURIComponent(mediaSignature(connection, fileId))}`
+  return new URL(path, getPublicMediaOrigin()).toString()
 }
 
 export async function verifyGoogleDriveMediaSignature(key: string, fileId: string, provided: string | null): Promise<boolean> {

@@ -91,8 +91,9 @@ const isoTimestamp = z
   .trim()
   .refine((v) => !isNaN(Date.parse(v)), 'Please provide a valid date.')
 
-/** Attachment url validator — http(s) only (uploads return storage URLs; the
- *  UI renders attachment urls as <a href>, so `javascript:` would be XSS). */
+/** Attachment URL validator — HTTP(S) only. Uploads may return Supabase
+ *  storage URLs or signed absolute Muxamil media-proxy URLs; the UI renders
+ *  attachment URLs as links, so `javascript:` would be XSS. */
 const attachmentUrlSchema = z
   .string()
   .trim()
