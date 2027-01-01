@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server'
-import { BUCKETS, storageUpload, storagePublicUrl, storageDelete, storagePathFor } from '@/lib/supabase'
+import { BUCKETS, storageDelete, storagePathFor } from '@/lib/supabase'
+import { storePublicMedia } from '@/lib/google-drive-storage'
 import { ok, fail, guard, errors } from '@/lib/api-helpers'
 import { requireAdmin } from '@/lib/auth'
 import { auditLog } from '@/lib/realtime'
@@ -59,8 +60,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ kind: stri
     const originalName = file.name.slice(0, 180)
     const baseName = /\.[a-z0-9]{1,8}$/i.test(originalName) ? originalName : `${originalName || kind}.${ext}`
     const path = storagePathFor('site-assets/branding', baseName)
-    await storageUpload(BUCKETS.postImage, path, buf, declaredMime)
-    const url = storagePublicUrl(BUCKETS.postImage, path)
+    const url = await storePublicMedia(BUCKETS.postImage, path, buf, declaredMime)
 
     const previous = await readBrandingAsset(kind)
     const config = await writeBrandingAsset(kind, { url, path })

@@ -1,7 +1,7 @@
 import {
   createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual,
 } from 'node:crypto'
-import { supabase } from '@/lib/supabase'
+import { supabase, storageUpload, storagePublicUrl } from '@/lib/supabase'
 
 const PREFIX = 'mux:drive:connection:'
 const API = 'https://www.googleapis.com/drive/v3'
@@ -408,6 +408,13 @@ export async function uploadPublicFileToGoogleDrive(input: { bucket: string; pat
   return null
 }
 
+/** Shared public-media adapter for endpoints that upload directly instead of using /api/upload. */
+export async function storePublicMedia(bucket: string, path: string, data: Buffer, contentType: string): Promise<string> {
+  const driveUrl = await uploadPublicFileToGoogleDrive({ bucket, path, data, contentType })
+  if (driveUrl) return driveUrl
+  await storageUpload(bucket, path, data, contentType)
+  return storagePublicUrl(bucket, path)
+}
 export async function fetchGoogleDriveMedia(key: string, fileId: string, range: string | null): Promise<Response> {
   const connection = await readConnection(key)
   if (!connection) throw new Error('Media is unavailable.')
