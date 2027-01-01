@@ -83,6 +83,9 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      - name: Ensure committed Bun lockfile matches resolved security overrides
+        run: git diff --exit-code -- mini-services/realtime-service/bun.lock
+
       - name: Verify regenerated realtime lockfile
         working-directory: mini-services/realtime-service
         run: bun install --frozen-lockfile
