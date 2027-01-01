@@ -20,7 +20,7 @@ type StorageResponse = {
 function formatBytes(bytes: number | null): string {
   if (bytes === null) return 'Quota not reported'
   if (bytes <= 0) return '0 B free'
-  const units = ['B', 'GB', 'TB']
+  const units = ['B', 'KB', 'MB', 'GB', 'TB', 'PB']
   let value = bytes, unit = 0
   while (value >= 1024 && unit < units.length - 1) { value /= 1024; unit++ }
   return `${value.toFixed(value >= 10 || unit === 0 ? 0 : 1)} ${units[unit]}`
