@@ -47,9 +47,45 @@ export function getSocket(): Socket | null {
 }
 
 /**
- * Global realtime connection (cookie-authenticated, same-origin through the
- * gateway). Keeps header badges (notifications / unread messages) live, feeds
- * the presence store, and gives views a shared socket via useSocketEvent.
+ * Global realtime connection. A short-lived, audience-restricted ticket is
+ * obtained from this app's same-origin API and sent to the sidecar; the
+ * httpOnly application session cookie never leaves the app's host. If realtime
+ * has no configured endpoint, REST polling remains the graceful fallback.
+ */
+function getRealtimeEndpoint(): string | null {
+  const raw = process.env.NEXT_PUBLIC_REALTIME_URL?.trim()
+  if (!raw) return null
+
+  try {
+    // Relative URLs preserve the optional Caddy XTransformPort gateway used
+    // by self-hosted installs; hosted deployments normally use an HTTPS host.
+    const relative = raw.startsWith('/')
+    const parsed = new URL(raw, window.location.origin)
+    const localHttp =
+      process.env.NODE_ENV !== 'production' &&
+      parsed.protocol === 'http:' &&
+      (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1')
+
+    if (parsed.protocol !== 'https:' && !localHttp) return null
+    if (parsed.username || parsed.password || parsed.hash) return null
+    if (!relative && parsed.pathname !== '/') return null
+    if (relative && parsed.pathname !== '/') return null
+
+    // Only the documented staging gateway selector is accepted as a query.
+    if (
+      parsed.searchParams.size > 0 &&
+      !(parsed.searchParams.size === 1 && parsed.searchParams.get('XTransformPort') === '3003')
+    ) return null
+
+    return `${parsed.origin}${parsed.search}`
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Keeps header badges (notifications / unread messages) live, feeds the
+ * presence store, and gives views a shared socket via useSocketEvent.
  */
 export function useRealtime(user: SessionUser | null) {
   const incrementUnreadNotifications = useAppStore((s) => s.incrementUnreadNotifications)
@@ -74,15 +110,38 @@ export function useRealtime(user: SessionUser | null) {
   useEffect(() => {
     if (!userId) return
 
+    const endpoint = getRealtimeEndpoint()
+    if (!endpoint) return
+
     refCount += 1
     if (!socket) {
-      socket = io('/?XTransformPort=3003', {
+      socket = io(endpoint, {
+        path: '/socket.io',
         transports: ['websocket', 'polling'],
         reconnection: true,
         reconnectionAttempts: 10,
         reconnectionDelay: 1000,
         timeout: 10000,
-        withCredentials: true,
+        // The sidecar has its own host. Never send the site's host-only
+        // session cookie cross-origin; use a one-minute ticket instead.
+        withCredentials: false,
+        auth: (callback) => {
+          void fetch('/api/realtime/token', {
+            method: 'GET',
+            cache: 'no-store',
+            credentials: 'same-origin',
+            headers: { Accept: 'application/json' },
+          })
+            .then(async (response) => {
+              if (!response.ok) throw new Error('realtime ticket unavailable')
+              const data = await response.json() as { token?: unknown }
+              if (typeof data.token !== 'string' || !data.token) {
+                throw new Error('realtime ticket missing')
+              }
+              callback({ token: data.token })
+            })
+            .catch(() => callback({ token: '' }))
+        },
       })
       replayListeners(socket)
     }
