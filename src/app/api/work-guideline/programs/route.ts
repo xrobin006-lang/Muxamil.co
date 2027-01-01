@@ -10,11 +10,16 @@ export async function GET() {
       include: { steps: true, guide: { select: { status: true } } },
     });
     return ok({
-      programs: programs.map((p) => ({
-        ...programToDTO(p, true),
-        steps: programToDTO(p, true).steps,
-        publishedSteps: p.steps.filter((s) => s.isPublished).length,
-      })),
+      programs: programs.map((p) => {
+        // Normalize the program only once. The previous code parsed JSON
+        // requirements/payment settings and sorted/mapped tutorial steps twice.
+        const dto = programToDTO(p, true);
+        return {
+          ...dto,
+          steps: dto.steps,
+          publishedSteps: p.steps.filter((s) => s.isPublished).length,
+        };
+      }),
     });
   });
 }
