@@ -60,6 +60,7 @@ if [ ! -f "$RS/.env" ] || [ "$RS_STALE" = 1 ]; then
   S2="$(grep -E '^INTERNAL_API_KEY=' .env | head -1 | cut -d= -f2-)"
   SU="$(grep -E '^NEXT_PUBLIC_SUPABASE_URL=' .env | head -1 | cut -d= -f2-)"
   SK="$(grep -E '^SUPABASE_SECRET_KEY=' .env | head -1 | cut -d= -f2-)"
+  RA="$(grep -E '^REALTIME_ALLOWED_ORIGINS=' .env | head -1 | cut -d= -f2-)"
   if [ -n "$S1" ] && [ -n "$S2" ] && [ -n "$SU" ] && [ -n "$SK" ] \
      && ! printf '%s' "$SU$SK" | grep -q "replace-with"; then
     cat > "$RS/.env" <<EOF
@@ -67,6 +68,7 @@ SESSION_SECRET=$S1
 INTERNAL_API_KEY=$S2
 SUPABASE_URL=$SU
 SUPABASE_SECRET_KEY=$SK
+REALTIME_ALLOWED_ORIGINS=$RA
 EOF
     chmod 600 "$RS/.env"
     ok "Created $RS/.env (mirrors root .env)"
