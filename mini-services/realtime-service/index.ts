@@ -581,16 +581,21 @@ function recordKeyFailure(ip: string): void {
 }
 
 function handleControlRequest(req: IncomingMessage, res: ServerResponse): void {
+  // Let Engine.IO's listener handle its own handshake and polling requests.
+  // This handler must not send a competing 404 on the Socket.IO path.
+  const requestPath = (req.url ?? '').split('?')[0]
+  if (requestPath === '/socket.io' || requestPath.startsWith('/socket.io/')) return
+
   // Abrupt client disconnects mid-response must never crash the service.
   req.on('error', (err) => console.error('[realtime] control req error:', err.message))
   res.on('error', (err) => console.error('[realtime] control res error:', err.message))
 
-  if (req.method === 'GET' && req.url === '/health') {
+  if (req.method === 'GET' && requestPath === '/health') {
     res.writeHead(200, { 'Content-Type': 'application/json' })
     res.end(JSON.stringify({ ok: true, service: 'commhub-realtime' }))
     return
   }
-  if (req.method !== 'POST' || req.url !== '/broadcast') {
+  if (req.method !== 'POST' || requestPath !== '/broadcast') {
     res.writeHead(404, { 'Content-Type': 'application/json' })
     res.end(JSON.stringify({ error: 'not found' }))
     return
