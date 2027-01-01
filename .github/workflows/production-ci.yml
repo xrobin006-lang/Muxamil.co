@@ -1,0 +1,64 @@
+name: Production Branch CI
+
+on:
+  pull_request:
+    branches:
+      - deploy/muxamil-notifications-preview-20261220
+    paths:
+      - "src/**"
+      - "mini-services/realtime-service/**"
+      - "prisma/**"
+      - "scripts/**"
+      - "package.json"
+      - "package-lock.json"
+      - "next.config.*"
+      - "tsconfig.json"
+      - ".github/workflows/**"
+  push:
+    branches:
+      - deploy/muxamil-notifications-preview-20261220
+    paths:
+      - "src/**"
+      - "mini-services/realtime-service/**"
+      - "prisma/**"
+      - "scripts/**"
+      - "package.json"
+      - "package-lock.json"
+      - "next.config.*"
+      - "tsconfig.json"
+      - ".github/workflows/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-ci-${{ github.ref }}-${{ github.event.pull_request.number || 'push' }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Install, validate, lint and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          package-manager-cache: true
+
+      - name: Install exact locked dependencies
+        run: npm ci
+
+      - name: Validate both Prisma schemas
+        run: npm run db:validate
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build
+        run: npm run build
