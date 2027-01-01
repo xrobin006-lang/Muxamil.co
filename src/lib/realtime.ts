@@ -22,7 +22,9 @@ export async function emitRealtime(evt: RealtimeEvent): Promise<void> {
     const configuredBase = process.env.REALTIME_SERVICE_URL?.trim()
     const base =
       configuredBase ||
-      (process.env.NODE_ENV === 'production' ? '' : 'http://localhost:3004')
+      // Vercel isolates function instances from the sidecar. Self-hosted
+      // deployments intentionally run both processes on the same machine.
+      (process.env.VERCEL === '1' ? '' : 'http://localhost:3004')
     const key = process.env.INTERNAL_API_KEY?.trim() || ''
 
     // Realtime is an enhancement, not a dependency for persistence or push.
