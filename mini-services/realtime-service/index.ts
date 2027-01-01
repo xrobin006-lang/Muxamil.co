@@ -646,6 +646,7 @@ function handleControlRequest(req: IncomingMessage, res: ServerResponse): void {
       res.writeHead(400, { 'Content-Type': 'application/json' })
       res.end(JSON.stringify({ error: 'bad request' }))
     }
+  })
 }
 
  // Keep the private loopback listener for self-hosted services on the same
