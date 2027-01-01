@@ -23,8 +23,10 @@ function runtimeDatabaseUrl(raw: string | undefined): string | undefined {
     }
     // Keep each serverless instance deliberately small. Operators can still
     // override these values in the connection string when their plan allows.
+    // Keep each Vercel isolate to one PostgreSQL connection by default.
+    // Small Supabase session pools can otherwise be exhausted by concurrent serverless instances.
     if (!url.searchParams.has("connection_limit")) {
-      url.searchParams.set("connection_limit", isSupabaseTransactionPooler ? "1" : "3");
+      url.searchParams.set("connection_limit", "1");
     }
     if (!url.searchParams.has("pool_timeout")) url.searchParams.set("pool_timeout", "30");
     if (!url.searchParams.has("connect_timeout")) url.searchParams.set("connect_timeout", "10");

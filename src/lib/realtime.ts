@@ -2,6 +2,7 @@ import { supabase, freshId, nowIso } from '@/lib/supabase'
 import { sendPushToUser } from '@/lib/push'
 import type { NotificationDTO, NotificationPrefsDTO } from '@/lib/types'
 import { createHash } from 'crypto'
+import { notificationPushEnabled } from '@/lib/notification-settings'
 
 type RealtimeEvent = {
   event: string
@@ -224,7 +225,8 @@ export async function notifyUser(opts: {
   emitRealtime({ event: 'notification:new', room: `user:${opts.userId}`, payload: dto }).catch(() => {})
   // System push is awaited (but remains non-fatal) so serverless runtimes do
   // not freeze the function before delivery has even been attempted.
-  if (IMPORTANT_PUSH_TYPES.has(dto.type)) {
+  const audience = opts.recipientRole === 'admin' ? 'admin' : 'member'
+  if (IMPORTANT_PUSH_TYPES.has(dto.type) && await notificationPushEnabled(audience, dto.type)) {
     await sendPushToUser(opts.userId, {
       title: 'Muxamil.co',
       body: dto.message,
@@ -248,16 +250,15 @@ export async function notifyAdmins(opts: {
     .eq('role', 'admin')
     .neq('status', 'blocked')
   if (error) return
-  for (const admin of admins ?? []) {
-    await notifyUser({
-      userId: admin.id,
-      type: opts.type,
-      message: opts.message,
-      relatedId: opts.relatedId,
-      actorId: opts.actorId,
-      recipientRole: 'admin',
-    })
-  }
+  // Fan out concurrently so one slow push endpoint cannot block every administrator.
+  await Promise.allSettled((admins ?? []).map((admin) => notifyUser({
+    userId: admin.id,
+    type: opts.type,
+    message: opts.message,
+    relatedId: opts.relatedId,
+    actorId: opts.actorId,
+    recipientRole: 'admin',
+  })))
 }
 
 // ---------------------------------------------------------------------------

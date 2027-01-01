@@ -6,6 +6,7 @@ import { db } from "@/lib/wg/db";
 import { sendPushToUser } from "@/lib/push";
 import { fetchProfileByEmail } from "@/lib/supabase";
 import type { User } from "@/generated/wg-prisma";
+import { notificationPushEnabled } from "@/lib/notification-settings";
 
 const ADMIN_PUSH_TYPES = new Set([
   // Initial card/Gmail submissions matter to admins even while the member
@@ -95,7 +96,7 @@ export async function pushExistingMemberNotification(
   message: string,
   link = "",
 ): Promise<void> {
-  if (!MEMBER_PUSH_TYPES.has(type)) return;
+  if (!MEMBER_PUSH_TYPES.has(type) || !(await notificationPushEnabled("member", type))) return;
   try {
     const supabaseUserId = await resolveWorkHubPushIdentity(userId);
     if (!supabaseUserId) {
@@ -129,7 +130,7 @@ export async function notifyUser(
       select: { id: true },
     });
 
-    if (MEMBER_PUSH_TYPES.has(type)) {
+    if (MEMBER_PUSH_TYPES.has(type) && await notificationPushEnabled("member", type)) {
       const supabaseUserId = await resolveWorkHubPushIdentity(userId);
       if (!supabaseUserId) {
         console.warn('[work-guideline-notify] member has no linked Muxamil identity; push skipped');
@@ -162,7 +163,7 @@ export async function notifyAdmins(
           data: { userId: admin.id, type, title, message, link },
           select: { id: true },
         });
-        if (ADMIN_PUSH_TYPES.has(type)) {
+        if (ADMIN_PUSH_TYPES.has(type) && await notificationPushEnabled("admin", type)) {
           const supabaseUserId = admin.supabaseUserId ?? await resolveWorkHubPushIdentity(admin.id);
           if (!supabaseUserId) {
             console.warn('[work-guideline-notify] admin has no linked Muxamil identity; push skipped');

@@ -50,6 +50,7 @@ import { DEFAULT_PRIMARY_HEX, readableForeground, mixHex } from '@/lib/brand-col
 import type { AuditLogDTO, DmFeatureFlags, PlatformSettings, SiteBrandingDTO } from '@/lib/types'
 import { UserAvatar } from '../../components/user-avatar'
 import { GoogleDriveStoragePanel } from '../../components/google-drive-storage'
+import AdminNotificationSettings from '../../components/admin-notification-settings'
 import { EmptyState } from '../../components/empty-state'
 import { cn } from '@/lib/utils'
 
@@ -62,6 +63,7 @@ const SETTINGS_SECTIONS = [
   { id: 'identity', label: 'Identity' },
   { id: 'moderation', label: 'Moderation' },
   { id: 'communication', label: 'Communication' },
+  { id: 'notifications', label: 'Notifications' },
   { id: 'access', label: 'Access' },
   { id: 'account', label: 'Account' },
   { id: 'storage', label: 'Storage' },
@@ -1511,6 +1513,9 @@ export default function AdminSettings({ initialSection }: { initialSection?: str
           )}
         </div>
       </section>
+
+      {/* Central admin/member notification delivery controls */}
+      <AdminNotificationSettings />
 
       {/* Access & availability */}
       <section id="settings-section-access" className="scroll-mt-24 rounded-2xl border bg-card shadow-sm" aria-label="Access and availability">
