@@ -1,0 +1,167 @@
+name: Production Branch CI
+
+on:
+  pull_request:
+    branches:
+      - deploy/muxamil-notifications-preview-20261220
+    paths:
+      - "src/**"
+      - "mini-services/realtime-service/**"
+      - "prisma/**"
+      - "scripts/**"
+      - "package.json"
+      - "package-lock.json"
+      - "next.config.*"
+      - "tsconfig.json"
+      - ".github/workflows/**"
+  push:
+    branches:
+      - deploy/muxamil-notifications-preview-20261220
+    paths:
+      - "src/**"
+      - "mini-services/realtime-service/**"
+      - "prisma/**"
+      - "scripts/**"
+      - "package.json"
+      - "package-lock.json"
+      - "next.config.*"
+      - "tsconfig.json"
+      - ".github/workflows/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-ci-${{ github.ref }}-${{ github.event.pull_request.number || 'push' }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Install, validate, lint and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          package-manager-cache: true
+
+      - name: Regenerate npm lockfile with compatible security fixes
+        run: npm audit fix --package-lock-only --ignore-scripts
+
+      - name: Upload regenerated npm lockfile for review
+        uses: actions/upload-artifact@v7
+        with:
+          name: muxamil-npm-lock-${{ github.sha }}
+          path: package-lock.json
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Block moderate and high npm audit findings
+        run: npm audit --audit-level=moderate
+
+      - name: Install exact locked dependencies
+        run: npm ci
+
+      - name: Verify patched npm dependency versions
+        run: npm ls ws minimatch @isaacs/nonrecursive-glob-match
+
+      - name: Validate both Prisma schemas (offline only)
+        env:
+          # Prisma validates schema metadata only; these placeholders are never
+          # used to connect to or modify a database.
+          DATABASE_URL: "file:./db/ci.db"
+          WORK_GUIDELINE_DATABASE_URL: "postgresql://ci:ci@127.0.0.1:5432/ci?schema=public"
+          WORK_GUIDELINE_DIRECT_URL: "postgresql://ci:ci@127.0.0.1:5432/ci?schema=public"
+        run: npm run db:validate
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Set up Bun for realtime sidecar
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+
+      - name: Regenerate realtime lockfile with security overrides
+        working-directory: mini-services/realtime-service
+        run: bun install
+
+      - name: Upload regenerated realtime lockfile for review
+        uses: actions/upload-artifact@v7
+        with:
+          name: muxamil-realtime-bun-lock-${{ github.sha }}
+          path: mini-services/realtime-service/bun.lock
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Ensure committed npm and Bun lockfiles match resolved security fixes
+        run: git diff --exit-code -- package-lock.json mini-services/realtime-service/bun.lock
+
+      - name: Verify regenerated realtime lockfile
+        working-directory: mini-services/realtime-service
+        run: bun install --frozen-lockfile
+
+      - name: Compile realtime sidecar
+        working-directory: mini-services/realtime-service
+        run: bun build index.ts --target=bun --outdir /tmp/muxamil-realtime-build
+
+      - name: Smoke-test realtime public listener and broadcast auth
+        working-directory: mini-services/realtime-service
+        shell: bash
+        run: |
+          set -euo pipefail
+          export INTERNAL_API_KEY="ci-internal-api-key-0000000000000000000000000000000000000000000000000000000000000000"
+          export SESSION_SECRET="ci-session-secret-0000000000000000000000000000000000000000000000000000000000000000"
+          export SUPABASE_URL="https://127.0.0.1:1"
+          export SUPABASE_SECRET_KEY="ci-supabase-secret"
+          bun index.ts >/tmp/muxamil-realtime-smoke.log 2>&1 &
+          sidecar_pid=$!
+          cleanup() {
+            kill "$sidecar_pid" 2>/dev/null || true
+            wait "$sidecar_pid" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+
+          ready=0
+          for _ in $(seq 1 30); do
+            if curl --silent --fail http://127.0.0.1:3003/health >/tmp/realtime-health.json; then
+              ready=1
+              break
+            fi
+            sleep 0.5
+          done
+          test "$ready" -eq 1
+          grep -q '"service":"commhub-realtime"' /tmp/realtime-health.json
+
+          socket_status="$(curl --silent --output /tmp/realtime-handshake.txt --write-out '%{http_code}' --max-time 5 'http://127.0.0.1:3003/socket.io/?EIO=4&transport=polling')"
+          test "$socket_status" = "200"
+          grep -q '"sid"' /tmp/realtime-handshake.txt
+
+          unauthorized_status="$(curl --silent --output /tmp/realtime-unauthorized.json --write-out '%{http_code}' --max-time 5 -X POST http://127.0.0.1:3003/broadcast -H 'Content-Type: application/json' -d '{"event":"ci:smoke","room":"ci","payload":{"ok":true}}')"
+          test "$unauthorized_status" = "401"
+
+          authorized_status="$(curl --silent --output /tmp/realtime-authorized.json --write-out '%{http_code}' --max-time 5 -X POST http://127.0.0.1:3003/broadcast -H 'Content-Type: application/json' -H "X-Internal-Key: $INTERNAL_API_KEY" -d '{"event":"ci:smoke","room":"ci","payload":{"ok":true}}')"
+          test "$authorized_status" = "200"
+          grep -q '"ok":true' /tmp/realtime-authorized.json
+
+      - name: Build (with isolated dummy configuration)
+        env:
+          # These values exist only inside this CI process. They let Next.js
+          # evaluate server modules during build without connecting to the
+          # production Supabase project or requiring any real credentials.
+          NEXT_PUBLIC_SUPABASE_URL: "https://supabase-ci.invalid"
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "ci-only-dummy-publishable-key"
+          SUPABASE_SECRET_KEY: "ci-only-dummy-service-key"
+          SESSION_SECRET: "ci-only-session-secret-0000000000000000000000000000000000000000000000000000000000000000"
+          INTERNAL_API_KEY: "ci-only-internal-api-key-0000000000000000000000000000000000000000000000000000000000000000"
+          NEXT_PUBLIC_SITE_URL: "https://muxamil-ci.invalid"
+          DATABASE_URL: "file:./db/ci.db"
+          WORK_GUIDELINE_DATABASE_URL: "postgresql://ci:ci@127.0.0.1:5432/ci?schema=public"
+          WORK_GUIDELINE_DIRECT_URL: "postgresql://ci:ci@127.0.0.1:5432/ci?schema=public"
+        run: npm run build

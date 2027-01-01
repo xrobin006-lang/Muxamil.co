@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
+import dynamic from 'next/dynamic'
 import {
   Bell,
   BellRing,
@@ -80,46 +81,45 @@ import { PushNotificationOnboarding } from '@/components/shared/push-notificatio
 import type { PublicSettings } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
-import FeedView from './views/feed-view'
-import PeopleView from './views/people-view'
-import NotificationsView from './views/notifications-view'
-import ChatView from './views/chat-view'
-import DmView from './views/dm-view'
-import ProfileView from './views/profile-view'
-import UserProfileView from './views/user-profile-view'
-import FollowingView from './views/following-view'
-import CommunityView from './views/community-view'
-import MyCommunityView from './views/my-community-view'
-import SettingsView from './views/settings-view'
-import AdminDashboard from './views/admin/admin-dashboard'
-import AdminUsers from './views/admin/admin-users'
-import AdminPosts from './views/admin/admin-posts'
-import AdminApprovals from './views/admin/admin-approvals'
-import AdminCommunities from './views/admin/admin-communities'
-import AdminMessages from './views/admin/admin-messages'
-import AdminSettings from './views/admin/admin-settings'
-import AdminCategories from './views/admin/admin-categories'
-import AdminProjects from './views/admin/admin-projects'
-import AdminAnalytics from './views/admin/admin-analytics'
-import AdminModeration from './views/admin/admin-moderation'
-import AdminLinks from './views/admin/admin-links'
-import AdminWorkGuideline from './views/admin/admin-work-guideline'
-import ExploreView from './views/explore-view'
-import CategoriesView from './views/categories-view'
-import CategoryView from './views/category-view'
-import ProjectsView from './views/projects-view'
-import ProjectView from './views/project-view'
-import StoreView from './views/store-view'
-import ProductView from './views/product-view'
-import CheckoutView from './views/checkout-view'
-import MyOrdersView from './views/my-orders-view'
-import AdminStore from './views/admin/admin-store'
-import SavedView from './views/saved-view'
-import AdminStatuses from './views/admin/admin-statuses'
-import AdminWebsiteFeatures from './views/admin/admin-website-features'
-import WebsiteFeaturesView from './views/website-features-view'
-import WebsiteFeatureVideoView from './views/website-feature-video-view'
-
+const FeedView = dynamic(() => import('./views/feed-view'), { loading: () => <ViewLoading /> })
+const PeopleView = dynamic(() => import('./views/people-view'), { loading: () => <ViewLoading /> })
+const NotificationsView = dynamic(() => import('./views/notifications-view'), { loading: () => <ViewLoading /> })
+const ChatView = dynamic(() => import('./views/chat-view'), { loading: () => <ViewLoading /> })
+const DmView = dynamic(() => import('./views/dm-view'), { loading: () => <ViewLoading /> })
+const ProfileView = dynamic(() => import('./views/profile-view'), { loading: () => <ViewLoading /> })
+const UserProfileView = dynamic(() => import('./views/user-profile-view'), { loading: () => <ViewLoading /> })
+const FollowingView = dynamic(() => import('./views/following-view'), { loading: () => <ViewLoading /> })
+const CommunityView = dynamic(() => import('./views/community-view'), { loading: () => <ViewLoading /> })
+const MyCommunityView = dynamic(() => import('./views/my-community-view'), { loading: () => <ViewLoading /> })
+const SettingsView = dynamic(() => import('./views/settings-view'), { loading: () => <ViewLoading /> })
+const AdminDashboard = dynamic(() => import('./views/admin/admin-dashboard'), { loading: () => <ViewLoading /> })
+const AdminUsers = dynamic(() => import('./views/admin/admin-users'), { loading: () => <ViewLoading /> })
+const AdminPosts = dynamic(() => import('./views/admin/admin-posts'), { loading: () => <ViewLoading /> })
+const AdminApprovals = dynamic(() => import('./views/admin/admin-approvals'), { loading: () => <ViewLoading /> })
+const AdminCommunities = dynamic(() => import('./views/admin/admin-communities'), { loading: () => <ViewLoading /> })
+const AdminMessages = dynamic(() => import('./views/admin/admin-messages'), { loading: () => <ViewLoading /> })
+const AdminSettings = dynamic(() => import('./views/admin/admin-settings'), { loading: () => <ViewLoading /> })
+const AdminCategories = dynamic(() => import('./views/admin/admin-categories'), { loading: () => <ViewLoading /> })
+const AdminProjects = dynamic(() => import('./views/admin/admin-projects'), { loading: () => <ViewLoading /> })
+const AdminAnalytics = dynamic(() => import('./views/admin/admin-analytics'), { loading: () => <ViewLoading /> })
+const AdminModeration = dynamic(() => import('./views/admin/admin-moderation'), { loading: () => <ViewLoading /> })
+const AdminLinks = dynamic(() => import('./views/admin/admin-links'), { loading: () => <ViewLoading /> })
+const AdminWorkGuideline = dynamic(() => import('./views/admin/admin-work-guideline'), { loading: () => <ViewLoading /> })
+const ExploreView = dynamic(() => import('./views/explore-view'), { loading: () => <ViewLoading /> })
+const CategoriesView = dynamic(() => import('./views/categories-view'), { loading: () => <ViewLoading /> })
+const CategoryView = dynamic(() => import('./views/category-view'), { loading: () => <ViewLoading /> })
+const ProjectsView = dynamic(() => import('./views/projects-view'), { loading: () => <ViewLoading /> })
+const ProjectView = dynamic(() => import('./views/project-view'), { loading: () => <ViewLoading /> })
+const StoreView = dynamic(() => import('./views/store-view'), { loading: () => <ViewLoading /> })
+const ProductView = dynamic(() => import('./views/product-view'), { loading: () => <ViewLoading /> })
+const CheckoutView = dynamic(() => import('./views/checkout-view'), { loading: () => <ViewLoading /> })
+const MyOrdersView = dynamic(() => import('./views/my-orders-view'), { loading: () => <ViewLoading /> })
+const AdminStore = dynamic(() => import('./views/admin/admin-store'), { loading: () => <ViewLoading /> })
+const SavedView = dynamic(() => import('./views/saved-view'), { loading: () => <ViewLoading /> })
+const AdminStatuses = dynamic(() => import('./views/admin/admin-statuses'), { loading: () => <ViewLoading /> })
+const AdminWebsiteFeatures = dynamic(() => import('./views/admin/admin-website-features'), { loading: () => <ViewLoading /> })
+const WebsiteFeaturesView = dynamic(() => import('./views/website-features-view'), { loading: () => <ViewLoading /> })
+const WebsiteFeatureVideoView = dynamic(() => import('./views/website-feature-video-view'), { loading: () => <ViewLoading /> })
 type NavItem = { label: string; icon: typeof Home; view: View; badge?: 'notifications' | 'messages' | 'dm' | 'approvals' }
 type NavGroup = { label: string; items: NavItem[] }
 
@@ -961,6 +961,25 @@ function CurrentView() {
     default:
       return <FeedView />
   }
+}
+
+function ViewLoading() {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      aria-label="Loading view"
+      className="mx-auto flex min-h-[45vh] w-full max-w-5xl flex-col gap-4 p-4"
+    >
+      <span className="sr-only">Loading view...</span>
+      <div className="h-8 w-48 animate-pulse rounded-lg bg-muted" />
+      <div className="h-24 w-full animate-pulse rounded-2xl bg-muted/70" />
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="h-32 animate-pulse rounded-2xl bg-muted/60" />
+        <div className="h-32 animate-pulse rounded-2xl bg-muted/60" />
+      </div>
+    </div>
+  )
 }
 
 function AdminDenied() {

@@ -1,7 +1,7 @@
 import { supabase } from '@/lib/supabase'
 import type { AttachmentDTO, CommentDTO, CtaButtonDTO, PostDTO } from '@/lib/types'
 import { AI_ACCOUNT_USERNAME } from '@/lib/types'
-import { getPostVideoLink } from '@/lib/post-video'
+import { getPostVideoLinks } from '@/lib/post-video'
 
 // ---------------------------------------------------------------------------
 // Shared mux_posts row → PostDTO mapper (owner: BE-ENGAGE).
@@ -204,11 +204,10 @@ export async function decoratePosts(
   const likedSet = new Set(((likesRes.data ?? []) as { post_id: string }[]).map((r) => r.post_id))
   const savedSet = new Set(((savesRes.data ?? []) as { post_id: string }[]).map((r) => r.post_id))
 
-  // Batch-fetch social video embeds (one KV read per post that has one).
-  const videoLinks = await Promise.all(
-    rows.map(async (r) => [r.id, await getPostVideoLink(r.id)] as const)
-  )
-  const videoByPost = new Map(videoLinks)
+  // Batch-fetch video metadata for the full page with one KV lookup.
+  // This keeps external-link videos working even when their post_type is
+  // "link" or "article", while avoiding one PostgREST request per post.
+  const videoByPost = await getPostVideoLinks(ids)
 
   return rows.map((r) => {
     const out = postOut(r, {

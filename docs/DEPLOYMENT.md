@@ -140,7 +140,60 @@ same origin by default — adjust there if you split domains).
 See README §9. Summary: import repo, set every env var from
 [ENVIRONMENT.md](ENVIRONMENT.md), add the cron for scheduled publishing
 (without the sidecar), deploy. The sidecar must then run elsewhere
-(Railway/Render/Fly) and `REALTIME_SERVICE_URL` must point at it.
+(Railway/Render/Fly). Set both `REALTIME_SERVICE_URL` and
+`NEXT_PUBLIC_REALTIME_URL` to the same public HTTPS service origin. The
+browser connects to `/socket.io`; Vercel server functions send
+`POST /broadcast` to that same host with the server-only `INTERNAL_API_KEY`.
+The sidecar's `/broadcast` endpoint is protected by a timing-safe key
+comparison and failed-key throttling. Its port `:3004` remains loopback-only
+for self-hosted services on the same machine; Vercel must not target it. Set
+`REALTIME_ALLOWED_ORIGINS` on the sidecar to the exact app origins, including
+any preview URL used for testing. Never use `*` or a wildcard
+`*.vercel.app` origin.
+
+### Railway sidecar setup (monorepo service)
+
+The sidecar is prepared as a standalone Bun container at
+`mini-services/realtime-service/Dockerfile`.
+
+1. In the existing Railway project, create or select the realtime service linked
+   to this repository and set its **Root Directory** to
+   `/mini-services/realtime-service`. Railway then detects the Dockerfile in
+   that directory. Do not deploy the whole repository as the sidecar.
+2. Enable the service's public domain/networking. Set its health-check path to
+   `/health`. The container listens on Railway's injected `PORT` and binds
+   `0.0.0.0`; for self-hosted installs the default remains `:3003`.
+3. Add these service variables in Railway's secure Variables panel:
+   `SESSION_SECRET`, `INTERNAL_API_KEY`, `SUPABASE_URL`,
+   `SUPABASE_SECRET_KEY`, and `REALTIME_ALLOWED_ORIGINS`. The first two
+   must match the corresponding server-only Vercel values exactly; the
+   Supabase values must refer to the active Muxamil project. Never paste
+   secrets into chat, Git, build args, or client-side variables.
+4. Set `REALTIME_ALLOWED_ORIGINS` to the exact production origins
+   (`https://muxamil.co,https://www.muxamil.co,https://muxamil-co.vercel.app`)
+   and append only the exact Preview alias used for a test. No wildcard
+   `*.vercel.app`.
+5. Copy the generated public HTTPS domain from Railway. In Vercel, set both
+   `NEXT_PUBLIC_REALTIME_URL` and server-only `REALTIME_SERVICE_URL` to that
+   same origin, then create a new Preview deployment. Do not expose
+   `INTERNAL_API_KEY` or `SESSION_SECRET` as public variables.
+6. Verify `GET /health`, Socket.IO `/socket.io` polling handshake, and
+   authenticated `POST /broadcast` before enabling the service for Production.
+   Port `:3004` is intentionally private loopback only and must not be exposed.
+
+This repository change prepares the container and port handling, but does not
+create or modify a Railway service, generate secrets, or claim that a live
+Railway deployment already exists.
+
+The Socket.IO client and sidecar both use `/socket.io`. The browser first
+requests `/api/realtime/token` from the app; that endpoint exchanges the
+existing httpOnly app session for a 60-second ticket restricted to issuer
+`muxamil-web`, audience `muxamil-realtime`, and scope `socket:connect`.
+The ticket is signed with a domain-separated key derived from the shared
+server-only `SESSION_SECRET`. Keep the same `SESSION_SECRET` on web + sidecar;
+do not expose it as a public variable or send the long-lived app cookie to the
+sidecar. Sidecar room membership still comes only from a Supabase profile
+lookup and active sockets are revalidated periodically.
 
 ## 5. Zero-downtime redeploys
 

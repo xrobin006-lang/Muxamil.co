@@ -13,7 +13,7 @@
  * the socket when no cache exists (fail-closed).
  */
 import { createServer, type IncomingMessage, type ServerResponse } from 'http'
-import { createHash, timingSafeEqual } from 'node:crypto'
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
 import { Server, type Socket } from 'socket.io'
 import { jwtVerify } from 'jose'
 
@@ -30,13 +30,21 @@ process.on('unhandledRejection', (err) => {
   console.error('[realtime] unhandled rejection (service continues):', err)
 })
 
-const SOCKET_PORT = 3003
-const CONTROL_PORT = 3004
 // Credentials come exclusively from this service's .env (bun auto-loads it).
 // Keep the values in sync with the Next.js app's root .env.
 function env(name: string, fallback = ''): string {
   const v = process.env[name]
   return v && v.length > 0 ? v : fallback
+}
+
+// Hosting providers (including Railway) inject PORT. Self-hosted installs
+// retain the historical :3003 default; the private control API stays on
+// loopback :3004 and is never exposed as a second public port.
+const SOCKET_PORT = Number(env('PORT', '3003'))
+const CONTROL_PORT = 3004
+if (!Number.isSafeInteger(SOCKET_PORT) || SOCKET_PORT < 1 || SOCKET_PORT > 65535) {
+  console.error('[realtime] PORT must be a valid TCP port (1-65535)')
+  process.exit(1)
 }
 const INTERNAL_KEY = env('INTERNAL_API_KEY')
 const SESSION_SECRET = env('SESSION_SECRET')
@@ -153,9 +161,39 @@ function parseCookie(header: string | undefined, name: string): string | null {
 
 async function verifyToken(token: string): Promise<{ uid: string; iat: number } | null> {
   try {
-    const { payload } = await jwtVerify(token, new TextEncoder().encode(SESSION_SECRET))
+    const { payload } = await jwtVerify(token, new TextEncoder().encode(SESSION_SECRET), {
+      algorithms: ['HS256'],
+    })
     if (typeof payload.uid !== 'string' || typeof payload.iat !== 'number') return null
     return { uid: payload.uid, iat: payload.iat }
+  } catch {
+    return null
+  }
+}
+
+/** Same domain-separated key derivation used by src/lib/realtime-token.ts. */
+function deriveRealtimeTokenKey(): Uint8Array {
+  return createHmac('sha256', SESSION_SECRET)
+    .update('muxamil:realtime:socket-token:v1', 'utf8')
+    .digest()
+}
+
+async function verifyRealtimeToken(
+  token: unknown,
+): Promise<{ uid: string; iat: number } | null> {
+  if (typeof token !== 'string' || token.length === 0 || token.length > 4096) return null
+  try {
+    const { payload } = await jwtVerify(token, deriveRealtimeTokenKey(), {
+      algorithms: ['HS256'],
+      issuer: 'muxamil-web',
+      audience: 'muxamil-realtime',
+    })
+    if (
+      typeof payload.uid !== 'string' ||
+      typeof payload.sessionIat !== 'number' ||
+      payload.scope !== 'socket:connect'
+    ) return null
+    return { uid: payload.uid, iat: payload.sessionIat }
   } catch {
     return null
   }
@@ -214,31 +252,60 @@ async function usersShareConversation(a: string, b: string): Promise<boolean> {
   }
 }
 
-// --- Socket.io (public, via Caddy gateway) ---------------------------------
-const httpServer = createServer()
+// --- Shared public HTTP listener (TLS terminated by the host) ---------------
+// Socket.IO and the authenticated broadcast endpoint share one public port.
+// Engine.IO preserves this pre-registered request handler for non-socket paths,
+// routing /socket.io to its handshake and /broadcast to the internal key check.
+const httpServer = createServer(handleControlRequest)
 
 /**
- * CORS origin allowlist. The browser app always connects SAME-ORIGIN (the
- * socket rides the page's own origin — muxamil.co in production, the
- * *.space-z.ai preview host in the sandbox, localhost in dev), so an
- * allowlist cannot break it, while `origin: '*'` + credentials would let a
- * malicious page open an authenticated cross-site connection in preview
- * environments (SameSite=None cookies). Absent Origin headers (same-origin
- * polling, curl, health probes) are allowed.
+ * Exact-origin allowlist. Production custom domains and the public Vercel
+ * app host are listed explicitly. Add only known preview origins through
+ * REALTIME_ALLOWED_ORIGINS; never allow every *.vercel.app tenant.
  */
-const ALLOWED_ORIGIN_RE =
-  /^(https:\/\/(muxamil\.co|www\.muxamil\.co|(?:[a-z0-9-]+\.)+space-z\.ai)|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/i
+const DEFAULT_ALLOWED_ORIGINS = [
+  'https://muxamil.co',
+  'https://www.muxamil.co',
+  'https://muxamil-co.vercel.app',
+  'https://muxamil-co-muxamil.vercel.app',
+]
+const configuredOrigins = env('REALTIME_ALLOWED_ORIGINS')
+  .split(',')
+  .map((value) => value.trim())
+  .filter(Boolean)
+const ALLOWED_ORIGINS = new Set(
+  [...DEFAULT_ALLOWED_ORIGINS, ...configuredOrigins].flatMap((value) => {
+    try {
+      const parsed = new URL(value)
+      if (parsed.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(parsed.hostname)) return []
+      if (parsed.username || parsed.password || parsed.pathname !== '/' || parsed.search || parsed.hash) return []
+      return [parsed.origin]
+    } catch {
+      return []
+    }
+  }),
+)
+
+function isAllowedOrigin(origin: string): boolean {
+  try {
+    const parsed = new URL(origin)
+    if (parsed.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(parsed.hostname)) return true
+    return parsed.protocol === 'https:' && ALLOWED_ORIGINS.has(parsed.origin)
+  } catch {
+    return false
+  }
+}
 
 const io = new Server(httpServer, {
-  // DO NOT change the path — Caddy relies on it for forwarding.
-  path: '/',
+  // Must match the Socket.IO client path and the sidecar reverse-proxy route.
+  path: '/socket.io',
   cors: {
     origin: (origin, cb) => {
-      if (!origin || ALLOWED_ORIGIN_RE.test(origin)) cb(null, true)
+      if (!origin || isAllowedOrigin(origin)) cb(null, true)
       else cb(null, false)
     },
     methods: ['GET', 'POST'],
-    credentials: true,
+    credentials: false,
   },
   pingTimeout: 60000,
   pingInterval: 25000,
@@ -246,19 +313,23 @@ const io = new Server(httpServer, {
 
 io.use(async (socket, next) => {
   try {
-    // CSWSH defense (WebSocket transport): browsers ALWAYS send Origin on
-    // cross-site socket handshakes, and the cors option only gates polling —
-    // so the origin is enforced here too. Without this, a page on any other
-    // origin could ride a victim's SameSite=None preview cookie straight
-    // through the 101 upgrade. Non-browser clients (no Origin header) still
-    // face the full JWT + profile verification below.
+    // CSWSH defense: reject unlisted browser origins for both polling and
+    // WebSocket transports. The long-lived app cookie is not sent cross-host;
+    // browsers must present the short-lived ticket minted by the app API.
     const origin = socket.handshake.headers.origin
-    if (origin && !ALLOWED_ORIGIN_RE.test(origin)) {
+    if (origin && !isAllowedOrigin(origin)) {
       return next(new Error('origin not allowed'))
     }
-    const cookie = parseCookie(socket.handshake.headers.cookie, 'commhub_session')
-    if (!cookie) return next(new Error('unauthorized'))
-    const claims = await verifyToken(cookie)
+
+    const auth = socket.handshake.auth as { token?: unknown } | undefined
+    let claims = await verifyRealtimeToken(auth?.token)
+
+    // Backwards compatibility for self-hosted same-origin installs during
+    // rollout. Cross-origin browser clients do not send this cookie.
+    if (!claims) {
+      const cookie = parseCookie(socket.handshake.headers.cookie, 'commhub_session')
+      if (cookie) claims = await verifyToken(cookie)
+    }
     if (!claims) return next(new Error('unauthorized'))
     const profile = await getProfile(claims.uid)
     if (!profile) return next(new Error('unauthorized'))
@@ -487,14 +558,15 @@ io.on('connection', (socket: Socket) => {
   })
 })
 
-httpServer.listen(SOCKET_PORT, () => {
+httpServer.listen(SOCKET_PORT, '0.0.0.0', () => {
   console.log(`[realtime] socket.io listening on :${SOCKET_PORT}`)
 })
 
-// --- Internal control API (localhost only) ----------------------------------
-// Failed-key throttle: the gateway's XTransformPort forwarding can reach this
-// port from outside the box, so brute-forcing X-Internal-Key must not be a
-// free offline attack. 10 failures per IP within 10 minutes → 429.
+// --- Authenticated control API (public HTTPS + private loopback) -------------
+// /broadcast is also served on the public Socket.IO listener so Vercel can
+// reach it over HTTPS. The same handler is retained on loopback :3004 for
+// self-hosted Next.js instances on the same machine. Failed-key throttle:
+// 10 failures per IP within 10 minutes → 429.
 const keyFailures = new Map<string, { count: number; resetAt: number }>()
 const KEY_FAIL_LIMIT = 10
 const KEY_FAIL_WINDOW_MS = 10 * 60_000
@@ -516,17 +588,22 @@ function recordKeyFailure(ip: string): void {
   else b.count += 1
 }
 
-const controlServer = createServer((req: IncomingMessage, res: ServerResponse) => {
+function handleControlRequest(req: IncomingMessage, res: ServerResponse): void {
+  // Let Engine.IO's listener handle its own handshake and polling requests.
+  // This handler must not send a competing 404 on the Socket.IO path.
+  const requestPath = (req.url ?? '').split('?')[0]
+  if (requestPath === '/socket.io' || requestPath.startsWith('/socket.io/')) return
+
   // Abrupt client disconnects mid-response must never crash the service.
   req.on('error', (err) => console.error('[realtime] control req error:', err.message))
   res.on('error', (err) => console.error('[realtime] control res error:', err.message))
 
-  if (req.method === 'GET' && req.url === '/health') {
+  if (req.method === 'GET' && requestPath === '/health') {
     res.writeHead(200, { 'Content-Type': 'application/json' })
     res.end(JSON.stringify({ ok: true, service: 'commhub-realtime' }))
     return
   }
-  if (req.method !== 'POST' || req.url !== '/broadcast') {
+  if (req.method !== 'POST' || requestPath !== '/broadcast') {
     res.writeHead(404, { 'Content-Type': 'application/json' })
     res.end(JSON.stringify({ error: 'not found' }))
     return
@@ -583,10 +660,13 @@ const controlServer = createServer((req: IncomingMessage, res: ServerResponse) =
       res.end(JSON.stringify({ error: 'bad request' }))
     }
   })
-})
+}
 
+ // Keep the private loopback listener for self-hosted services on the same
+ // machine; Vercel calls /broadcast on the public HTTPS Socket.IO origin.
+const controlServer = createServer(handleControlRequest)
 controlServer.listen(CONTROL_PORT, '127.0.0.1', () => {
-  console.log(`[realtime] control API listening on 127.0.0.1:${CONTROL_PORT}`)
+  console.log(`[realtime] private control API listening on 127.0.0.1:${CONTROL_PORT}`)
 })
 
 // ---------------------------------------------------------------------------

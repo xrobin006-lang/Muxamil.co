@@ -1,4 +1,5 @@
 import { KV, kvRead, kvWrite, kvDelete } from './feature-store'
+import { supabase } from './supabase'
 import { parseSocialVideo, type SocialVideo } from './social-video'
 
 /**
@@ -52,6 +53,34 @@ export async function setPostVideoLink(
 /** Read the video link of a post (null when none). */
 export async function getPostVideoLink(postId: string): Promise<PostVideoLink | null> {
   return kvRead<PostVideoLink>(KV.postVideo(postId))
+}
+
+/**
+ * Read social-video metadata for a page of posts in one database round trip.
+ * settings_versions is the existing KV store; the newest row per section wins
+ * to match kvRead() semantics if an older duplicate exists.
+ */
+export async function getPostVideoLinks(postIds: string[]): Promise<Map<string, PostVideoLink>> {
+  const result = new Map<string, PostVideoLink>()
+  if (postIds.length === 0) return result
+
+  const sectionToPostId = new Map(postIds.map((id) => [KV.postVideo(id), id]))
+  const { data, error } = await supabase
+    .from('settings_versions')
+    .select('section,version_data,created_at')
+    .in('section', [...sectionToPostId.keys()])
+    .order('created_at', { ascending: false })
+
+  // Preserve the existing read behavior: unavailable KV metadata is optional
+  // and must not make a feed page fail.
+  if (error || !data) return result
+
+  for (const row of data as { section: string; version_data: Record<string, unknown> | null }[]) {
+    const postId = sectionToPostId.get(row.section)
+    if (!postId || result.has(postId) || !row.version_data) continue
+    result.set(postId, row.version_data as unknown as PostVideoLink)
+  }
+  return result
 }
 
 /** Remove the video link (post deletion cleanup). */

@@ -8,8 +8,10 @@ commands). Real values live **only** in untracked `.env` files.
 | Key | Required | Used in | Notes |
 |---|---|---|---|
 | `SESSION_SECRET` | ✅ | `src/lib/auth.ts`, `src/lib/admin-auth.ts`, sidecar | JWT cookie signing; application rejects values shorter than 32 bytes. Generate with `openssl rand -hex 32`. Rotate → all sessions die (see INCIDENT_RESPONSE.md). |
-| `INTERNAL_API_KEY` | ✅ | `src/lib/realtime.ts`, sidecar control API | Next.js ↔ sidecar shared secret. `openssl rand -hex 32`. |
-| `REALTIME_SERVICE_URL` | ✅ | `src/lib/realtime.ts` | Control API base, default `http://localhost:3004`. |
+| `INTERNAL_API_KEY` | ✅ | `src/lib/realtime.ts`, sidecar control API | Server-only 32+ byte key; protects public `POST /broadcast` with a timing-safe comparison. `openssl rand -hex 32`. Never expose as `NEXT_PUBLIC_*`. |
+| `REALTIME_SERVICE_URL` | ✅ for remote realtime | `src/lib/realtime.ts` | Server-only base URL for the same public HTTPS sidecar origin used by the socket client; Vercel posts to the key-protected `/broadcast` route. Self-hosted defaults to loopback `:3004`. |
+| `NEXT_PUBLIC_REALTIME_URL` | self-hosted default / required for remote realtime | `src/hooks/use-realtime.ts` | Self-hosted default is `/?XTransformPort=3003`; Vercel requires the sidecar's public HTTPS origin to be set before building. |
+| `REALTIME_ALLOWED_ORIGINS` | sidecar | `mini-services/realtime-service/index.ts` | Exact comma-separated browser origins; no wildcard Vercel domains. |
 | `NEXT_PUBLIC_SUPABASE_URL` | ✅ | `src/lib/supabase.ts` (requireEnv), sidecar (as `SUPABASE_URL`) | Supabase project URL. **Inlined at build time.** |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | ✅ | `src/lib/supabase.ts` | publishable/anon key. **Inlined at build time.** RLS makes it safe to expose. |
 | `SUPABASE_SECRET_KEY` | ✅ | `src/lib/supabase.ts`, `src/lib/admin-auth.ts`, sidecar | service-role key — **server-side only, never `NEXT_PUBLIC_`**. |
@@ -25,16 +27,24 @@ commands). Real values live **only** in untracked `.env` files.
 | `AI_API_KEY` | optional | `src/lib/ai.ts` | Google Gemini key; empty → AI features degrade (z-ai fallback covers restricted regions). |
 | `AI_MODEL` | optional | `src/lib/ai.ts:17` | default `gemini-3.6-flash`. |
 
-## Sidecar `mini-services/realtime-service/.env` — 4 keys
+## Dependency lockfile discipline
+
+- The root app uses `package-lock.json`; the realtime sidecar uses `mini-services/realtime-service/bun.lock` with Bun 1.4.5.
+- Keep security overrides and lockfiles in sync. The release CI runs `npm audit --audit-level=moderate`, `npm ci`, `bun install --frozen-lockfile`, checks for lockfile drift, and compiles/smoke-tests the sidecar before the Next.js production build.
+- The narrowly scoped `refresh-lockfiles.yml` workflow on the repair branch updates only these two lockfiles after compatible security fixes and a clean npm audit. It does not push to `main` or the Production branch.
+- Do not use `npm audit fix --force` or broad major upgrades as a shortcut; review dependency API changes separately.
+
+## Sidecar `mini-services/realtime-service/.env` — core keys
 
 Same directory as `index.ts`. **Values must mirror the root `.env`.**
 
 | Key | Mirrors |
 |---|---|
-| `SESSION_SECRET` | root `SESSION_SECRET` (verifies client cookies) |
-| `INTERNAL_API_KEY` | root `INTERNAL_API_KEY` (guards :3004) |
+| `SESSION_SECRET` | root `SESSION_SECRET` (verifies app sessions and signs the derived realtime ticket key) |
+| `INTERNAL_API_KEY` | root `INTERNAL_API_KEY` (guards public `/broadcast` and private loopback `:3004`) |
 | `SUPABASE_URL` | root `NEXT_PUBLIC_SUPABASE_URL` |
 | `SUPABASE_SECRET_KEY` | root `SUPABASE_SECRET_KEY` |
+| `REALTIME_ALLOWED_ORIGINS` | Exact origins permitted to open socket connections; configure for the sidecar host. |
 
 Template: [`mini-services/realtime-service/.env.example`](../mini-services/realtime-service/.env.example).
 `scripts/setup.sh` creates it automatically from the root values.
@@ -47,7 +57,8 @@ Template: [`mini-services/realtime-service/.env.example`](../mini-services/realt
 2. **Fail-fast**: `requireEnv` throws
    `[config] Missing environment variable <NAME>` on first use — if every API
    route 500s, an env key is missing/empty.
-3. **Framework vars** (`NODE_ENV`, `PORT`, `HOSTNAME`) control the standalone
+3. **Socket authentication**: browser clients obtain a 60-second, audience-restricted ticket from `/api/realtime/token`. The app session cookie remains host-only and is not sent to the sidecar. Keep `SESSION_SECRET` synchronized on the web app and sidecar; the realtime ticket signing key is domain-separated from the session-cookie signing key.
+4. **Framework vars** (`NODE_ENV`, `PORT`, `HOSTNAME`) control the standalone
    server (`PORT=8080 bun .next/standalone/server.js`).
 4. Node-internal vars sometimes seen in audits (`NODE_*`, `WS_NO_*`, `DEBUG`)
    come from the runtime / socket.io internals, not this app.

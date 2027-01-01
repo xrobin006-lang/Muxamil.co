@@ -8,6 +8,7 @@ on:
   pull_request:
     branches:
       - main
+      - deploy/muxamil-notifications-preview-20261220
   schedule:
     - cron: "23 3 * * 1"
   workflow_dispatch:
@@ -19,8 +20,6 @@ permissions:
 
 jobs:
   analyze:
-    # Public repositories can use GitHub-hosted CodeQL scanning without
-    # requiring a paid private-repository Code Security entitlement.
     if: github.event.repository.visibility == 'public'
     name: Analyze JavaScript and TypeScript
     runs-on: ubuntu-latest
