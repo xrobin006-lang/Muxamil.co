@@ -140,7 +140,21 @@ same origin by default — adjust there if you split domains).
 See README §9. Summary: import repo, set every env var from
 [ENVIRONMENT.md](ENVIRONMENT.md), add the cron for scheduled publishing
 (without the sidecar), deploy. The sidecar must then run elsewhere
-(Railway/Render/Fly) and `REALTIME_SERVICE_URL` must point at it.
+(Railway/Render/Fly) and `REALTIME_SERVICE_URL` must point at its private
+control API base. Set `NEXT_PUBLIC_REALTIME_URL` to its public HTTPS origin
+(the browser-facing Socket.IO host), and set `REALTIME_ALLOWED_ORIGINS` on
+the sidecar to the exact app origins, including any preview URL used for
+testing. Never use `*` or a wildcard `*.vercel.app` origin.
+
+The Socket.IO client and sidecar both use `/socket.io`. The browser first
+requests `/api/realtime/token` from the app; that endpoint exchanges the
+existing httpOnly app session for a 60-second ticket restricted to issuer
+`muxamil-web`, audience `muxamil-realtime`, and scope `socket:connect`.
+The ticket is signed with a domain-separated key derived from the shared
+server-only `SESSION_SECRET`. Keep the same `SESSION_SECRET` on web + sidecar;
+do not expose it as a public variable or send the long-lived app cookie to the
+sidecar. Sidecar room membership still comes only from a Supabase profile
+lookup and active sockets are revalidated periodically.
 
 ## 5. Zero-downtime redeploys
 
