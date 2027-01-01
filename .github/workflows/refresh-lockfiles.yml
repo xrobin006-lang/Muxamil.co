@@ -1,0 +1,65 @@
+name: Refresh Dependency Lockfiles
+
+on:
+  push:
+    branches:
+      - fix/prod-realtime-auth-20270101
+    paths:
+      - "package.json"
+      - "package-lock.json"
+      - "mini-services/realtime-service/package.json"
+      - "mini-services/realtime-service/bun.lock"
+      - ".github/workflows/refresh-lockfiles.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh-dependency-lockfiles-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  refresh:
+    if: github.ref == 'refs/heads/fix/prod-realtime-auth-20270101'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repair branch
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: true
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          package-manager-cache: false
+
+      - name: Set up Bun 1.4.5
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+
+      - name: Refresh npm lockfile with compatible fixes only
+        run: npm audit fix --package-lock-only --ignore-scripts
+
+      - name: Refresh realtime Bun lockfile
+        working-directory: mini-services/realtime-service
+        run: bun install
+
+      - name: Require no moderate-or-higher npm advisories
+        run: npm audit --audit-level=moderate
+
+      - name: Commit only refreshed lockfiles
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json mini-services/realtime-service/bun.lock
+          if git diff --cached --quiet; then
+            echo "Dependency lockfiles are already current."
+            exit 0
+          fi
+          git commit -m "Refresh patched dependency lockfiles"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
