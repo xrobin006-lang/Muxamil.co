@@ -246,8 +246,8 @@ async function usersShareConversation(a: string, b: string): Promise<boolean> {
 
 // --- Shared public HTTP listener (TLS terminated by the host) ---------------
 // Socket.IO and the authenticated broadcast endpoint share one public port.
-// The request handler deliberately ignores /socket.io so Engine.IO can route
-// its handshake; all other non-control paths are handled by Socket.IO/404.
+// Engine.IO preserves this pre-registered request handler for non-socket paths,
+// routing /socket.io to its handshake and /broadcast to the internal key check.
 const httpServer = createServer(handleControlRequest)
 
 /**
@@ -554,10 +554,11 @@ httpServer.listen(SOCKET_PORT, () => {
   console.log(`[realtime] socket.io listening on :${SOCKET_PORT}`)
 })
 
-// --- Internal control API (localhost only) ----------------------------------
-// Failed-key throttle: the gateway's XTransformPort forwarding can reach this
-// port from outside the box, so brute-forcing X-Internal-Key must not be a
-// free offline attack. 10 failures per IP within 10 minutes → 429.
+// --- Authenticated control API (public HTTPS + private loopback) -------------
+// /broadcast is also served on the public Socket.IO listener so Vercel can
+// reach it over HTTPS. The same handler is retained on loopback :3004 for
+// self-hosted Next.js instances on the same machine. Failed-key throttle:
+// 10 failures per IP within 10 minutes → 429.
 const keyFailures = new Map<string, { count: number; resetAt: number }>()
 const KEY_FAIL_LIMIT = 10
 const KEY_FAIL_WINDOW_MS = 10 * 60_000
