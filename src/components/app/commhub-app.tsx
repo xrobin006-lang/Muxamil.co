@@ -1,23 +1,42 @@
 'use client'
 
-import { VideoPlaybackCoordinator } from './components/video-playback-coordinator'
+const VideoPlaybackCoordinator = dynamic(() => import('./components/video-playback-coordinator').then((module) => module.VideoPlaybackCoordinator), { ssr: false })
 import { useEffect, useRef, useState } from 'react'
+import dynamic from 'next/dynamic'
 import { apiGet, apiJson, ApiError } from '@/lib/api-client'
 import { useAppStore, defaultViewFor } from '@/stores/app-store'
 import { useRealtime } from '@/hooks/use-realtime'
 import { useServiceWorker } from '@/hooks/use-service-worker'
 import type { PostDTO, SessionUser } from '@/lib/types'
-import AuthView from './auth-view'
+const AuthView = dynamic(() => import('./auth-view'), { loading: () => <AppChunkLoading /> })
 import LandingView from './landing-view'
 import BlockedScreen from './blocked-screen'
 import MaintenanceScreen from './maintenance-screen'
-import AppShell from './app-shell'
-import { PostCard } from './components/post-card'
+const AppShell = dynamic(() => import('./app-shell'), { loading: () => <AppChunkLoading /> })
+const PostCard = dynamic(() => import('./components/post-card').then((module) => module.PostCard), { loading: () => <AppChunkLoading /> })
 import {
   Dialog,
   DialogContent,
   DialogTitle,
 } from '@/components/ui/dialog'
+
+function AppChunkLoading() {
+  return (
+    <main
+      role="status"
+      aria-live="polite"
+      aria-label="Loading application"
+      className="flex min-h-[60vh] items-center justify-center bg-background px-4"
+    >
+      <div className="w-full max-w-md space-y-4">
+        <span className="sr-only">Loading...</span>
+        <div className="mx-auto h-12 w-12 animate-pulse rounded-2xl bg-muted" />
+        <div className="mx-auto h-5 w-36 animate-pulse rounded bg-muted" />
+        <div className="mx-auto h-3 w-52 animate-pulse rounded bg-muted/70" />
+      </div>
+    </main>
+  )
+}
 
 type MeResponse = {
   user: SessionUser | null
