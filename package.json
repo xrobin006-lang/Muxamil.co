@@ -132,6 +132,6 @@
     "@typescript-eslint/tsconfig-utils": "^8.75.0"
   },
   "engines": {
-    "node": ">=20.9.0"
+    "node": "24.x"
   }
 }
