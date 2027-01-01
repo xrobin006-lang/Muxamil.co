@@ -27,6 +27,13 @@ commands). Real values live **only** in untracked `.env` files.
 | `AI_API_KEY` | optional | `src/lib/ai.ts` | Google Gemini key; empty → AI features degrade (z-ai fallback covers restricted regions). |
 | `AI_MODEL` | optional | `src/lib/ai.ts:17` | default `gemini-3.6-flash`. |
 
+## Dependency lockfile discipline
+
+- The root app uses `package-lock.json`; the realtime sidecar uses `mini-services/realtime-service/bun.lock` with Bun 1.4.5.
+- Keep security overrides and lockfiles in sync. The release CI runs `npm audit --audit-level=moderate`, `npm ci`, `bun install --frozen-lockfile`, checks for lockfile drift, and compiles/smoke-tests the sidecar before the Next.js production build.
+- The narrowly scoped `refresh-lockfiles.yml` workflow on the repair branch updates only these two lockfiles after compatible security fixes and a clean npm audit. It does not push to `main` or the Production branch.
+- Do not use `npm audit fix --force` or broad major upgrades as a shortcut; review dependency API changes separately.
+
 ## Sidecar `mini-services/realtime-service/.env` — core keys
 
 Same directory as `index.ts`. **Values must mirror the root `.env`.**
