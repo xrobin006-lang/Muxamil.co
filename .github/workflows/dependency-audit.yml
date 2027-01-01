@@ -7,9 +7,12 @@ on:
   pull_request:
     branches:
       - main
+      - deploy/muxamil-notifications-preview-20261220
     paths:
       - "package.json"
       - "package-lock.json"
+      - "mini-services/realtime-service/package.json"
+      - "mini-services/realtime-service/bun.lock"
       - ".github/workflows/dependency-audit.yml"
 
 permissions:
@@ -26,7 +29,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version: "24"
           package-manager-cache: false
 
       - name: Capture npm audit report without blocking deployment
@@ -43,8 +46,8 @@ jobs:
             echo
             echo "- npm audit exit code: ${audit_status}"
           } >> "$GITHUB_STEP_SUMMARY"
-          # This workflow reports findings but never upgrades dependencies
-          # and never blocks the application's deployment workflow.
+          # Findings are retained for review. This reporting workflow never
+          # upgrades dependencies or silently changes deployed artifacts.
           exit 0
 
       - name: Upload dependency report
