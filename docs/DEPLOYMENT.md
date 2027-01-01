@@ -140,11 +140,16 @@ same origin by default — adjust there if you split domains).
 See README §9. Summary: import repo, set every env var from
 [ENVIRONMENT.md](ENVIRONMENT.md), add the cron for scheduled publishing
 (without the sidecar), deploy. The sidecar must then run elsewhere
-(Railway/Render/Fly) and `REALTIME_SERVICE_URL` must point at its private
-control API base. Set `NEXT_PUBLIC_REALTIME_URL` to its public HTTPS origin
-(the browser-facing Socket.IO host), and set `REALTIME_ALLOWED_ORIGINS` on
-the sidecar to the exact app origins, including any preview URL used for
-testing. Never use `*` or a wildcard `*.vercel.app` origin.
+(Railway/Render/Fly). Set both `REALTIME_SERVICE_URL` and
+`NEXT_PUBLIC_REALTIME_URL` to the same public HTTPS service origin. The
+browser connects to `/socket.io`; Vercel server functions send
+`POST /broadcast` to that same host with the server-only `INTERNAL_API_KEY`.
+The sidecar's `/broadcast` endpoint is protected by a timing-safe key
+comparison and failed-key throttling. Its port `:3004` remains loopback-only
+for self-hosted services on the same machine; Vercel must not target it. Set
+`REALTIME_ALLOWED_ORIGINS` on the sidecar to the exact app origins, including
+any preview URL used for testing. Never use `*` or a wildcard
+`*.vercel.app` origin.
 
 The Socket.IO client and sidecar both use `/socket.io`. The browser first
 requests `/api/realtime/token` from the app; that endpoint exchanges the
