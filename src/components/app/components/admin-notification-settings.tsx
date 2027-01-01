@@ -122,7 +122,7 @@ export default function AdminNotificationSettings() {
                 </label>
               </div>
               <div className={cn('divide-y divide-border', !prefs.enabled && 'opacity-55')}>
-                {group.rows.map(([key, label]) => (
+                {group.rows.map(([key, label]: readonly [string, string]) => (
                   <label key={key} className="flex items-center justify-between gap-4 px-4 py-3">
                     <span className="text-sm">{label}</span>
                     <Switch
