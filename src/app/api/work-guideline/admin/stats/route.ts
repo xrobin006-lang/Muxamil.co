@@ -11,52 +11,37 @@ export async function GET() {
     const [
       users,
       activePrograms,
-      pendingSubmissions,
-      approvedSubmissions,
-      completedPayments,
+      submissionStatusGroups,
+      submissionKindGroups,
+      paymentStatusGroups,
       overdueReviews,
       unhandledMessages,
-      awaitingDetails,
-      paymentsCompleted,
-      paymentsPending,
-      rejectedOrCorrection,
-      // ---- admin-optimization additions (all additive; existing keys are
-      // unchanged so every existing consumer keeps working) ----
-      underReview,
-      rejected,
-      paid,
-      gmail,
-      card,
-      // Raw approved-awaiting-payout rows; serialized below (queueRows) so
-      // the payment queue gets approvedAt from statusHistory for free.
       queueRows,
     ] = await Promise.all([
       db.user.count({ where: { role: "USER" } }),
       db.rewardsProgram.count({ where: { isActive: true } }),
-      db.submission.count({ where: { status: { in: ["AWAITING_PAYMENT_DETAILS", "PENDING_VERIFICATION", "UNDER_REVIEW"] } } }),
-      db.submission.count({ where: { status: { in: ["APPROVED", "PAYMENT_PROCESSING"] } } }),
-      db.submission.count({ where: { status: "PAID" } }),
+      // One grouped scan replaces the repeated status-specific counts. The
+      // exact response fields below remain unchanged for existing consumers.
+      db.submission.groupBy({
+        by: ["status"],
+        _count: { _all: true },
+      }),
+      db.submission.groupBy({
+        by: ["submissionKind"],
+        _count: { _all: true },
+      }),
+      db.paymentRecord.groupBy({
+        by: ["status"],
+        _count: { _all: true },
+      }),
       db.submission.count({
-        where: { deadlineAt: { lt: new Date() }, status: { in: ["PENDING_VERIFICATION", "UNDER_REVIEW", "ACTION_REQUIRED"] } },
+        where: {
+          deadlineAt: { lt: new Date() },
+          status: { in: ["PENDING_VERIFICATION", "UNDER_REVIEW", "ACTION_REQUIRED"] },
+        },
       }),
       db.contactMessage.count({ where: { isHandled: false } }),
-      // Two-step journeys still missing payment details (no countdown yet).
-      db.submission.count({ where: { status: "AWAITING_PAYMENT_DETAILS" } }),
-      // Payment ledger figures — the source of truth for completed payouts.
-      db.paymentRecord.count({ where: { status: "COMPLETED" } }),
-      db.paymentRecord.count({ where: { status: "PROCESSING" } }),
-      // Rejected or needs-correction submissions awaiting resolution.
-      db.submission.count({ where: { status: { in: ["REJECTED", "ACTION_REQUIRED"] } } }),
-      // ---- additions: per-stage breakdown for the dashboard widget ----
-      db.submission.count({ where: { status: "UNDER_REVIEW" } }),
-      db.submission.count({ where: { status: "REJECTED" } }),
-      db.submission.count({ where: { status: "PAID" } }),
-      db.submission.count({ where: { submissionKind: "GMAIL" } }),
-      db.submission.count({ where: { submissionKind: "CARD" } }),
-      // Approved rows currently awaiting their first payout, with the
-      // deadline exposure the payment queue needs. statusHistory provides
-      // approvedAt (the last transition INTO APPROVED) without any schema
-      // change — computed here, serialized below.
+      // Keep the current bounded payment queue, selected columns and joins.
       db.submission.findMany({
         where: { status: { in: ["APPROVED", "PAYMENT_PROCESSING"] } },
         orderBy: { eligibleAmount: "desc" },
@@ -79,6 +64,36 @@ export async function GET() {
         take: 50,
       }),
     ]);
+
+    const submissionCounts = new Map(
+      submissionStatusGroups.map((row) => [row.status, row._count._all]),
+    );
+    const kindCounts = new Map(
+      submissionKindGroups.map((row) => [row.submissionKind, row._count._all]),
+    );
+    const paymentCounts = new Map(
+      paymentStatusGroups.map((row) => [row.status, row._count._all]),
+    );
+
+    const pendingSubmissions =
+      (submissionCounts.get("AWAITING_PAYMENT_DETAILS") ?? 0) +
+      (submissionCounts.get("PENDING_VERIFICATION") ?? 0) +
+      (submissionCounts.get("UNDER_REVIEW") ?? 0);
+    const approvedSubmissions =
+      (submissionCounts.get("APPROVED") ?? 0) +
+      (submissionCounts.get("PAYMENT_PROCESSING") ?? 0);
+    const completedPayments = submissionCounts.get("PAID") ?? 0;
+    const awaitingDetails = submissionCounts.get("AWAITING_PAYMENT_DETAILS") ?? 0;
+    const paymentsCompleted = paymentCounts.get("COMPLETED") ?? 0;
+    const paymentsPending = paymentCounts.get("PROCESSING") ?? 0;
+    const rejectedOrCorrection =
+      (submissionCounts.get("REJECTED") ?? 0) +
+      (submissionCounts.get("ACTION_REQUIRED") ?? 0);
+    const underReview = submissionCounts.get("UNDER_REVIEW") ?? 0;
+    const rejected = submissionCounts.get("REJECTED") ?? 0;
+    const paid = completedPayments;
+    const gmail = kindCounts.get("GMAIL") ?? 0;
+    const card = kindCounts.get("CARD") ?? 0;
 
     // Serialize the payment queue: base row + approvedAt from history.
     const paymentQueue = queueRows.map((s) => ({
