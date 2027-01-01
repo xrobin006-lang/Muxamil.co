@@ -244,8 +244,11 @@ async function usersShareConversation(a: string, b: string): Promise<boolean> {
   }
 }
 
-// --- Socket.io (public, TLS-terminated by the realtime host) -----------------
-const httpServer = createServer()
+// --- Shared public HTTP listener (TLS terminated by the host) ---------------
+// Socket.IO and the authenticated broadcast endpoint share one public port.
+// The request handler deliberately ignores /socket.io so Engine.IO can route
+// its handshake; all other non-control paths are handled by Socket.IO/404.
+const httpServer = createServer(handleControlRequest)
 
 /**
  * Exact-origin allowlist. Production custom domains and the public Vercel
@@ -576,7 +579,7 @@ function recordKeyFailure(ip: string): void {
   else b.count += 1
 }
 
-const controlServer = createServer((req: IncomingMessage, res: ServerResponse) => {
+function handleControlRequest(req: IncomingMessage, res: ServerResponse): void {
   // Abrupt client disconnects mid-response must never crash the service.
   req.on('error', (err) => console.error('[realtime] control req error:', err.message))
   res.on('error', (err) => console.error('[realtime] control res error:', err.message))
@@ -642,11 +645,13 @@ const controlServer = createServer((req: IncomingMessage, res: ServerResponse) =
       res.writeHead(400, { 'Content-Type': 'application/json' })
       res.end(JSON.stringify({ error: 'bad request' }))
     }
-  })
-})
+}
 
+ // Keep the private loopback listener for self-hosted services on the same
+ // machine; Vercel calls /broadcast on the public HTTPS Socket.IO origin.
+const controlServer = createServer(handleControlRequest)
 controlServer.listen(CONTROL_PORT, '127.0.0.1', () => {
-  console.log(`[realtime] control API listening on 127.0.0.1:${CONTROL_PORT}`)
+  console.log(`[realtime] private control API listening on 127.0.0.1:${CONTROL_PORT}`)
 })
 
 // ---------------------------------------------------------------------------
