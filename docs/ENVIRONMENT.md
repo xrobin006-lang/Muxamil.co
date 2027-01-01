@@ -9,9 +9,10 @@ commands). Real values live **only** in untracked `.env` files.
 |---|---|---|---|
 | `SESSION_SECRET` | ✅ | `src/lib/auth.ts`, `src/lib/admin-auth.ts`, sidecar | JWT cookie signing; application rejects values shorter than 32 bytes. Generate with `openssl rand -hex 32`. Rotate → all sessions die (see INCIDENT_RESPONSE.md). |
 | `INTERNAL_API_KEY` | ✅ | `src/lib/realtime.ts`, sidecar control API | Next.js ↔ sidecar shared secret. `openssl rand -hex 32`. |
-| `REALTIME_SERVICE_URL` | ✅ for remote realtime | `src/lib/realtime.ts` | Server-only control API base, e.g. `https://realtime.example.com`; self-hosted defaults to local `:3004`, Vercel does not. |
+| `REALTIME_SERVICE_URL` | ✅ for remote realtime | `src/lib/realtime.ts` | Server-only base URL for the same public HTTPS sidecar origin used by the socket client; Vercel posts to the key-protected `/broadcast` route. Self-hosted defaults to loopback `:3004`. |
 | `NEXT_PUBLIC_REALTIME_URL` | self-hosted default / required for remote realtime | `src/hooks/use-realtime.ts` | Self-hosted default is `/?XTransformPort=3003`; Vercel requires the sidecar's public HTTPS origin to be set before building. |
 | `REALTIME_ALLOWED_ORIGINS` | sidecar | `mini-services/realtime-service/index.ts` | Exact comma-separated browser origins; no wildcard Vercel domains. |
+| `INTERNAL_API_KEY` | ✅ | `src/lib/realtime.ts`, sidecar | Server-only 32+ byte key protecting `POST /broadcast`; never send it to browsers or store it in a `NEXT_PUBLIC_*` variable. |
 | `NEXT_PUBLIC_SUPABASE_URL` | ✅ | `src/lib/supabase.ts` (requireEnv), sidecar (as `SUPABASE_URL`) | Supabase project URL. **Inlined at build time.** |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | ✅ | `src/lib/supabase.ts` | publishable/anon key. **Inlined at build time.** RLS makes it safe to expose. |
 | `SUPABASE_SECRET_KEY` | ✅ | `src/lib/supabase.ts`, `src/lib/admin-auth.ts`, sidecar | service-role key — **server-side only, never `NEXT_PUBLIC_`**. |
