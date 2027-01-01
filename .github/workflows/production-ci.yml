@@ -94,5 +94,44 @@ jobs:
         working-directory: mini-services/realtime-service
         run: bun build index.ts --target=bun --outdir /tmp/muxamil-realtime-build
 
+      - name: Smoke-test realtime public listener and broadcast auth
+        working-directory: mini-services/realtime-service
+        shell: bash
+        run: |
+          set -euo pipefail
+          export INTERNAL_API_KEY="ci-internal-api-key-0000000000000000000000000000000000000000000000000000000000000000"
+          export SESSION_SECRET="ci-session-secret-0000000000000000000000000000000000000000000000000000000000000000"
+          export SUPABASE_URL="https://127.0.0.1:1"
+          export SUPABASE_SECRET_KEY="ci-supabase-secret"
+          bun index.ts >/tmp/muxamil-realtime-smoke.log 2>&1 &
+          sidecar_pid=$!
+          cleanup() {
+            kill "$sidecar_pid" 2>/dev/null || true
+            wait "$sidecar_pid" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+
+          ready=0
+          for _ in $(seq 1 30); do
+            if curl --silent --fail http://127.0.0.1:3003/health >/tmp/realtime-health.json; then
+              ready=1
+              break
+            fi
+            sleep 0.5
+          done
+          test "$ready" -eq 1
+          grep -q '"service":"commhub-realtime"' /tmp/realtime-health.json
+
+          socket_status="$(curl --silent --output /tmp/realtime-handshake.txt --write-out '%{http_code}' --max-time 5 'http://127.0.0.1:3003/socket.io/?EIO=4&transport=polling')"
+          test "$socket_status" = "200"
+          grep -q '"sid"' /tmp/realtime-handshake.txt
+
+          unauthorized_status="$(curl --silent --output /tmp/realtime-unauthorized.json --write-out '%{http_code}' --max-time 5 -X POST http://127.0.0.1:3003/broadcast -H 'Content-Type: application/json' -d '{"event":"ci:smoke","room":"ci","payload":{"ok":true}}')"
+          test "$unauthorized_status" = "401"
+
+          authorized_status="$(curl --silent --output /tmp/realtime-authorized.json --write-out '%{http_code}' --max-time 5 -X POST http://127.0.0.1:3003/broadcast -H 'Content-Type: application/json' -H "X-Internal-Key: $INTERNAL_API_KEY" -d '{"event":"ci:smoke","room":"ci","payload":{"ok":true}}')"
+          test "$authorized_status" = "200"
+          grep -q '"ok":true' /tmp/realtime-authorized.json
+
       - name: Build
         run: npm run build
