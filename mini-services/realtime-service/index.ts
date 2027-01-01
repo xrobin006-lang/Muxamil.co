@@ -558,7 +558,7 @@ io.on('connection', (socket: Socket) => {
   })
 })
 
-httpServer.listen(SOCKET_PORT, () => {
+httpServer.listen(SOCKET_PORT, '0.0.0.0', () => {
   console.log(`[realtime] socket.io listening on :${SOCKET_PORT}`)
 })
 
