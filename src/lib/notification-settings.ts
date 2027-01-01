@@ -105,7 +105,7 @@ function categoryFor(audience: NotificationAudience, type: string): string | nul
   if (["message", "dm", "admin_reply", "admin_message", "user_message"].includes(t)) return "messages";
   if (["submission_received", "status_under_review", "status_approved", "status_rejected", "status_action_required", "gmail_entry_review", "eligible_adjusted"].includes(t)) return "submissions";
   if (["payment_details_saved", "status_payment_processing", "payment_processing", "payment_partial", "payment_completed", "payment_failed", "payment_reversed", "receipt_available"].includes(t)) return "payments";
-  if (t === "contact_reply" || t === "member_note" || t === "contact") return "support";
+  if (t === "contact_reply" || t === "member_note" || t === "contact" || t === "ai_reply") return "support";
   if (["store-order", "store-payment-approved", "store-payment-rejected"].includes(t)) return "store";
   if (t === "community_approved" || t === "community_rejected") return "community";
   if (["account", "security", "verification", "unverification", "block", "unblock", "restriction"].includes(t)) return "security";
