@@ -13,7 +13,7 @@
  * the socket when no cache exists (fail-closed).
  */
 import { createServer, type IncomingMessage, type ServerResponse } from 'http'
-import { createHash, timingSafeEqual } from 'node:crypto'
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
 import { Server, type Socket } from 'socket.io'
 import { jwtVerify } from 'jose'
 
@@ -153,9 +153,39 @@ function parseCookie(header: string | undefined, name: string): string | null {
 
 async function verifyToken(token: string): Promise<{ uid: string; iat: number } | null> {
   try {
-    const { payload } = await jwtVerify(token, new TextEncoder().encode(SESSION_SECRET))
+    const { payload } = await jwtVerify(token, new TextEncoder().encode(SESSION_SECRET), {
+      algorithms: ['HS256'],
+    })
     if (typeof payload.uid !== 'string' || typeof payload.iat !== 'number') return null
     return { uid: payload.uid, iat: payload.iat }
+  } catch {
+    return null
+  }
+}
+
+/** Same domain-separated key derivation used by src/lib/realtime-token.ts. */
+function deriveRealtimeTokenKey(): Uint8Array {
+  return createHmac('sha256', SESSION_SECRET)
+    .update('muxamil:realtime:socket-token:v1', 'utf8')
+    .digest()
+}
+
+async function verifyRealtimeToken(
+  token: unknown,
+): Promise<{ uid: string; iat: number } | null> {
+  if (typeof token !== 'string' || token.length === 0 || token.length > 4096) return null
+  try {
+    const { payload } = await jwtVerify(token, deriveRealtimeTokenKey(), {
+      algorithms: ['HS256'],
+      issuer: 'muxamil-web',
+      audience: 'muxamil-realtime',
+    })
+    if (
+      typeof payload.uid !== 'string' ||
+      typeof payload.sessionIat !== 'number' ||
+      payload.scope !== 'socket:connect'
+    ) return null
+    return { uid: payload.uid, iat: payload.sessionIat }
   } catch {
     return null
   }
@@ -214,31 +244,57 @@ async function usersShareConversation(a: string, b: string): Promise<boolean> {
   }
 }
 
-// --- Socket.io (public, via Caddy gateway) ---------------------------------
+// --- Socket.io (public, TLS-terminated by the realtime host) -----------------
 const httpServer = createServer()
 
 /**
- * CORS origin allowlist. The browser app always connects SAME-ORIGIN (the
- * socket rides the page's own origin — muxamil.co in production, the
- * *.space-z.ai preview host in the sandbox, localhost in dev), so an
- * allowlist cannot break it, while `origin: '*'` + credentials would let a
- * malicious page open an authenticated cross-site connection in preview
- * environments (SameSite=None cookies). Absent Origin headers (same-origin
- * polling, curl, health probes) are allowed.
+ * Exact-origin allowlist. Production custom domains and the public Vercel
+ * app host are listed explicitly. Add only known preview origins through
+ * REALTIME_ALLOWED_ORIGINS; never allow every *.vercel.app tenant.
  */
-const ALLOWED_ORIGIN_RE =
-  /^(https:\/\/(muxamil\.co|www\.muxamil\.co|(?:[a-z0-9-]+\.)+space-z\.ai)|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/i
+const DEFAULT_ALLOWED_ORIGINS = [
+  'https://muxamil.co',
+  'https://www.muxamil.co',
+  'https://muxamil-co.vercel.app',
+  'https://muxamil-co-muxamil.vercel.app',
+]
+const configuredOrigins = env('REALTIME_ALLOWED_ORIGINS')
+  .split(',')
+  .map((value) => value.trim())
+  .filter(Boolean)
+const ALLOWED_ORIGINS = new Set(
+  [...DEFAULT_ALLOWED_ORIGINS, ...configuredOrigins].flatMap((value) => {
+    try {
+      const parsed = new URL(value)
+      if (parsed.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(parsed.hostname)) return []
+      if (parsed.username || parsed.password || parsed.pathname !== '/' || parsed.search || parsed.hash) return []
+      return [parsed.origin]
+    } catch {
+      return []
+    }
+  }),
+)
+
+function isAllowedOrigin(origin: string): boolean {
+  try {
+    const parsed = new URL(origin)
+    if (parsed.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(parsed.hostname)) return true
+    return parsed.protocol === 'https:' && ALLOWED_ORIGINS.has(parsed.origin)
+  } catch {
+    return false
+  }
+}
 
 const io = new Server(httpServer, {
-  // DO NOT change the path — Caddy relies on it for forwarding.
-  path: '/',
+  // Must match the Socket.IO client path and the sidecar reverse-proxy route.
+  path: '/socket.io',
   cors: {
     origin: (origin, cb) => {
-      if (!origin || ALLOWED_ORIGIN_RE.test(origin)) cb(null, true)
+      if (!origin || isAllowedOrigin(origin)) cb(null, true)
       else cb(null, false)
     },
     methods: ['GET', 'POST'],
-    credentials: true,
+    credentials: false,
   },
   pingTimeout: 60000,
   pingInterval: 25000,
@@ -246,19 +302,23 @@ const io = new Server(httpServer, {
 
 io.use(async (socket, next) => {
   try {
-    // CSWSH defense (WebSocket transport): browsers ALWAYS send Origin on
-    // cross-site socket handshakes, and the cors option only gates polling —
-    // so the origin is enforced here too. Without this, a page on any other
-    // origin could ride a victim's SameSite=None preview cookie straight
-    // through the 101 upgrade. Non-browser clients (no Origin header) still
-    // face the full JWT + profile verification below.
+    // CSWSH defense: reject unlisted browser origins for both polling and
+    // WebSocket transports. The long-lived app cookie is not sent cross-host;
+    // browsers must present the short-lived ticket minted by the app API.
     const origin = socket.handshake.headers.origin
-    if (origin && !ALLOWED_ORIGIN_RE.test(origin)) {
+    if (origin && !isAllowedOrigin(origin)) {
       return next(new Error('origin not allowed'))
     }
-    const cookie = parseCookie(socket.handshake.headers.cookie, 'commhub_session')
-    if (!cookie) return next(new Error('unauthorized'))
-    const claims = await verifyToken(cookie)
+
+    const auth = socket.handshake.auth as { token?: unknown } | undefined
+    let claims = await verifyRealtimeToken(auth?.token)
+
+    // Backwards compatibility for self-hosted same-origin installs during
+    // rollout. Cross-origin browser clients do not send this cookie.
+    if (!claims) {
+      const cookie = parseCookie(socket.handshake.headers.cookie, 'commhub_session')
+      if (cookie) claims = await verifyToken(cookie)
+    }
     if (!claims) return next(new Error('unauthorized'))
     const profile = await getProfile(claims.uid)
     if (!profile) return next(new Error('unauthorized'))
