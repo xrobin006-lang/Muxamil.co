@@ -16,18 +16,33 @@ type RealtimeEvent = {
  */
 export async function emitRealtime(evt: RealtimeEvent): Promise<void> {
   try {
-    // Control API lives on :3004 (the socket.io server itself is :3003).
-    const base = process.env.REALTIME_SERVICE_URL || 'http://localhost:3004'
-    // MUST stay in sync with mini-services/realtime-service/.env
-    const key = process.env.INTERNAL_API_KEY || ''
-    await fetch(`${base}/broadcast`, {
+    // Keep localhost fallback for local development only. On Vercel a missing
+    // control-host setting must not generate futile requests to the function's
+    // own isolated container.
+    const configuredBase = process.env.REALTIME_SERVICE_URL?.trim()
+    const base =
+      configuredBase ||
+      (process.env.NODE_ENV === 'production' ? '' : 'http://localhost:3004')
+    const key = process.env.INTERNAL_API_KEY?.trim() || ''
+
+    // Realtime is an enhancement, not a dependency for persistence or push.
+    // Fail closed when the remote control API or its private key is absent.
+    if (!base || Buffer.byteLength(key, 'utf8') < 32) return
+
+    const endpoint = new URL('/broadcast', base)
+    if (
+      process.env.NODE_ENV === 'production' &&
+      (endpoint.protocol !== 'https:' || endpoint.username || endpoint.password)
+    ) return
+
+    await fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Internal-Key': key },
       body: JSON.stringify(evt),
       signal: AbortSignal.timeout(2500),
     })
   } catch {
-    // non-fatal
+    // Non-fatal: persisted in-app notifications and Web Push remain available.
   }
 }
 
