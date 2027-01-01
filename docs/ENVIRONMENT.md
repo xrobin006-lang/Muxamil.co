@@ -9,8 +9,8 @@ commands). Real values live **only** in untracked `.env` files.
 |---|---|---|---|
 | `SESSION_SECRET` | ✅ | `src/lib/auth.ts`, `src/lib/admin-auth.ts`, sidecar | JWT cookie signing; application rejects values shorter than 32 bytes. Generate with `openssl rand -hex 32`. Rotate → all sessions die (see INCIDENT_RESPONSE.md). |
 | `INTERNAL_API_KEY` | ✅ | `src/lib/realtime.ts`, sidecar control API | Next.js ↔ sidecar shared secret. `openssl rand -hex 32`. |
-| `REALTIME_SERVICE_URL` | ✅ for remote realtime | `src/lib/realtime.ts` | Server-only control API base, e.g. `https://realtime.example.com`; never expose its secret header. |
-| `NEXT_PUBLIC_REALTIME_URL` | optional | `src/hooks/use-realtime.ts` | HTTPS Socket.IO origin, e.g. `https://realtime.example.com`; if unset, the app uses its REST/polling fallback. |
+| `REALTIME_SERVICE_URL` | ✅ for remote realtime | `src/lib/realtime.ts` | Server-only control API base, e.g. `https://realtime.example.com`; self-hosted defaults to local `:3004`, Vercel does not. |
+| `NEXT_PUBLIC_REALTIME_URL` | self-hosted default / required for remote realtime | `src/hooks/use-realtime.ts` | Self-hosted default is `/?XTransformPort=3003`; Vercel requires the sidecar's public HTTPS origin to be set before building. |
 | `REALTIME_ALLOWED_ORIGINS` | sidecar | `mini-services/realtime-service/index.ts` | Exact comma-separated browser origins; no wildcard Vercel domains. |
 | `NEXT_PUBLIC_SUPABASE_URL` | ✅ | `src/lib/supabase.ts` (requireEnv), sidecar (as `SUPABASE_URL`) | Supabase project URL. **Inlined at build time.** |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | ✅ | `src/lib/supabase.ts` | publishable/anon key. **Inlined at build time.** RLS makes it safe to expose. |
@@ -33,7 +33,7 @@ Same directory as `index.ts`. **Values must mirror the root `.env`.**
 
 | Key | Mirrors |
 |---|---|
-| `SESSION_SECRET` | root `SESSION_SECRET` (verifies client cookies) |
+| `SESSION_SECRET` | root `SESSION_SECRET` (verifies app sessions and signs the derived realtime ticket key) |
 | `INTERNAL_API_KEY` | root `INTERNAL_API_KEY` (guards :3004) |
 | `SUPABASE_URL` | root `NEXT_PUBLIC_SUPABASE_URL` |
 | `SUPABASE_SECRET_KEY` | root `SUPABASE_SECRET_KEY` |
