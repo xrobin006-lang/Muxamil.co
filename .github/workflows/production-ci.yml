@@ -68,6 +68,9 @@ jobs:
       - name: Install exact locked dependencies
         run: npm ci
 
+      - name: Verify patched npm dependency versions
+        run: npm ls ws minimatch @isaacs/nonrecursive-glob-match
+
       - name: Validate both Prisma schemas (offline only)
         env:
           # Prisma validates schema metadata only; these placeholders are never
