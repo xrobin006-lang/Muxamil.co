@@ -60,5 +60,18 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Set up Bun for realtime sidecar
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install locked realtime sidecar dependencies
+        working-directory: mini-services/realtime-service
+        run: bun install --frozen-lockfile
+
+      - name: Compile realtime sidecar
+        working-directory: mini-services/realtime-service
+        run: bun build index.ts --target=bun --outdir /tmp/muxamil-realtime-build
+
       - name: Build
         run: npm run build
