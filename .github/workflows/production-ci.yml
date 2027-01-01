@@ -54,7 +54,13 @@ jobs:
       - name: Install exact locked dependencies
         run: npm ci
 
-      - name: Validate both Prisma schemas
+      - name: Validate both Prisma schemas (offline only)
+        env:
+          # Prisma validates schema metadata only; these placeholders are never
+          # used to connect to or modify a database.
+          DATABASE_URL: "file:./db/ci.db"
+          WORK_GUIDELINE_DATABASE_URL: "postgresql://ci:ci@127.0.0.1:5432/ci?schema=public"
+          WORK_GUIDELINE_DIRECT_URL: "postgresql://ci:ci@127.0.0.1:5432/ci?schema=public"
         run: npm run db:validate
 
       - name: Lint
