@@ -51,6 +51,20 @@ jobs:
           node-version: "24"
           package-manager-cache: true
 
+      - name: Regenerate npm lockfile with compatible security fixes
+        run: npm audit fix --package-lock-only --ignore-scripts
+
+      - name: Upload regenerated npm lockfile for review
+        uses: actions/upload-artifact@v7
+        with:
+          name: muxamil-npm-lock-${{ github.sha }}
+          path: package-lock.json
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Block moderate and high npm audit findings
+        run: npm audit --audit-level=moderate
+
       - name: Install exact locked dependencies
         run: npm ci
 
@@ -83,8 +97,8 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Ensure committed Bun lockfile matches resolved security overrides
-        run: git diff --exit-code -- mini-services/realtime-service/bun.lock
+      - name: Ensure committed npm and Bun lockfiles match resolved security fixes
+        run: git diff --exit-code -- package-lock.json mini-services/realtime-service/bun.lock
 
       - name: Verify regenerated realtime lockfile
         working-directory: mini-services/realtime-service
