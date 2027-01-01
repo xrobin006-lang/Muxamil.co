@@ -22,6 +22,7 @@ import {
   UsersRound,
   Palette,
   ImagePlus,
+  HardDrive,
   X,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -48,6 +49,7 @@ import { timeAgo, formatCount } from '@/lib/format'
 import { DEFAULT_PRIMARY_HEX, readableForeground, mixHex } from '@/lib/brand-colors'
 import type { AuditLogDTO, DmFeatureFlags, PlatformSettings, SiteBrandingDTO } from '@/lib/types'
 import { UserAvatar } from '../../components/user-avatar'
+import { GoogleDriveStoragePanel } from '../../components/google-drive-storage'
 import { EmptyState } from '../../components/empty-state'
 import { cn } from '@/lib/utils'
 
@@ -62,6 +64,7 @@ const SETTINGS_SECTIONS = [
   { id: 'communication', label: 'Communication' },
   { id: 'access', label: 'Access' },
   { id: 'account', label: 'Account' },
+  { id: 'storage', label: 'Storage' },
   { id: 'security', label: 'Security' },
   { id: 'audit', label: 'Audit log' },
 ] as const
@@ -1711,6 +1714,22 @@ export default function AdminSettings({ initialSection }: { initialSection?: str
             </>
           )}
         </div>
+      </section>
+
+      {/* External media storage — additive admin-only settings panel */}
+      <section id="settings-section-storage" className="scroll-mt-24 rounded-2xl border bg-card shadow-sm" aria-label="Storage management">
+        <div className="border-b px-4 py-3.5 sm:px-5">
+          <h2 className="flex items-center gap-2 text-sm font-semibold tracking-tight">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <HardDrive className="h-4 w-4" aria-hidden="true" />
+            </span>
+            Storage management
+          </h2>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Connect Google accounts and let Muxamil automatically manage new media uploads across the available storage pool.
+          </p>
+        </div>
+        <GoogleDriveStoragePanel />
       </section>
 
       {/* Security — change password (deep-linkable from quick-search) */}

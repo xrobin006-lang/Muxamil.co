@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server'
-import { supabase, BUCKETS, storageUpload, storagePublicUrl, storageDelete, storagePathFor } from '@/lib/supabase'
+import { supabase, BUCKETS, storageDelete, storagePathFor } from '@/lib/supabase'
+import { storePublicMedia } from '@/lib/google-drive-storage'
 import { ok, fail, guard, errors } from '@/lib/api-helpers'
 import { requireAdmin } from '@/lib/auth'
 import { auditLog, emitRealtime } from '@/lib/realtime'
@@ -72,8 +73,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     const originalName = file.name.slice(0, 180)
     const baseName = /\.[a-z0-9]{1,8}$/i.test(originalName) ? originalName : `${originalName || 'banner'}.${ext}`
     const path = storagePathFor(`category-banners/${id}`, baseName)
-    await storageUpload(BUCKETS.postImage, path, buf, declaredMime)
-    const url = storagePublicUrl(BUCKETS.postImage, path)
+    const url = await storePublicMedia(BUCKETS.postImage, path, buf, declaredMime)
 
     const previous = await readCategoryBanner(id)
     await writeCategoryBanner(id, categoryName, { url, path })

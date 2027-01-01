@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server'
-import { BUCKETS, storageUpload, storagePublicUrl, storageDelete, storagePathFor } from '@/lib/supabase'
+import { BUCKETS, storageDelete, storagePathFor } from '@/lib/supabase'
+import { storePublicMedia } from '@/lib/google-drive-storage'
 import { ok, fail, guard, errors } from '@/lib/api-helpers'
 import { requireAdmin } from '@/lib/auth'
 import { auditLog, emitRealtime } from '@/lib/realtime'
@@ -56,8 +57,7 @@ export async function POST(req: NextRequest) {
     const originalName = file.name.slice(0, 180)
     const baseName = /\.[a-z0-9]{1,8}$/i.test(originalName) ? originalName : `qr-${methodId}.${ext}`
     const path = storagePathFor('store-assets/payments', baseName)
-    await storageUpload(BUCKETS.postImage, path, buf, declaredMime)
-    const url = storagePublicUrl(BUCKETS.postImage, path)
+    const url = await storePublicMedia(BUCKETS.postImage, path, buf, declaredMime)
 
     const previous = await readPaymentMethodQr(methodId)
     const updated = await writePaymentMethodQr(methodId, { url, path })

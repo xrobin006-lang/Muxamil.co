@@ -11,6 +11,7 @@ import {
 import {
   srtToVtt as srtToVttText, looksLikeSubtitle as looksLikeSubtitleText, isVtt as isVttTextValid,
 } from '@/lib/learning/subtitles'
+import { uploadPublicFileToGoogleDrive } from '@/lib/google-drive-storage'
 
 const CATEGORY_LIMITS: Record<string, { types: Record<string, number>; maxBytes: number }> = {
   avatar: {
@@ -149,6 +150,23 @@ function postBucketFor(mime: string): string {
   return BUCKETS.postDocument
 }
 
+/**
+ * Public files use the optional Google Drive pool first. If it has no account
+ * with sufficient quota (or Google is temporarily unavailable), keep the
+ * original Supabase storage path as the safe fallback.
+ */
+async function storePublicUpload(
+  bucket: string,
+  path: string,
+  data: Buffer,
+  contentType: string,
+): Promise<string> {
+  const driveUrl = await uploadPublicFileToGoogleDrive({ bucket, path, data, contentType })
+  if (driveUrl) return driveUrl
+  await storageUpload(bucket, path, data, contentType)
+  return storagePublicUrl(bucket, path)
+}
+
 export async function POST(req: NextRequest) {
   return guard(async () => {
     // Enforce a request-envelope cap before parsing multipart form data.
@@ -216,25 +234,21 @@ export async function POST(req: NextRequest) {
     if (category === 'avatar') {
       // Public bucket, one folder per profile.
       const path = storagePathFor(`profiles/${user.id}`, baseName)
-      await storageUpload(BUCKETS.postImage, path, buf, declaredMime)
-      url = storagePublicUrl(BUCKETS.postImage, path)
+      url = await storePublicUpload(BUCKETS.postImage, path, buf, declaredMime)
     } else if (category === 'banner') {
       // Dedicated public bucket, one folder per profile.
       const path = storagePathFor(`profiles/${user.id}`, baseName)
-      await storageUpload(BUCKETS.banner, path, buf, declaredMime)
-      url = storagePublicUrl(BUCKETS.banner, path)
+      url = await storePublicUpload(BUCKETS.banner, path, buf, declaredMime)
     } else if (category === 'post-media' || category === 'community-media') {
       // Public buckets picked by MIME family, one folder per author.
       const bucket = postBucketFor(declaredMime)
       const path = storagePathFor(`posts/${user.id}`, baseName)
-      await storageUpload(bucket, path, buf, declaredMime)
-      url = storagePublicUrl(bucket, path)
+      url = await storePublicUpload(bucket, path, buf, declaredMime)
     } else if (category === 'wf-media') {
       // Learning Hub tutorial artwork — images only (enforced above), stored
       // in the public post-image bucket under a wf/ prefix, admin-authored.
       const path = storagePathFor(`wf/${user.id}`, baseName)
-      await storageUpload(BUCKETS.postImage, path, buf, declaredMime)
-      url = storagePublicUrl(BUCKETS.postImage, path)
+      url = await storePublicUpload(BUCKETS.postImage, path, buf, declaredMime)
     } else if (category === 'wf-subtitle') {
       // Learning Hub subtitles. SRT is converted to VTT server-side; the
       // stored object is always a valid .vtt the <track> element can use.
@@ -253,8 +267,7 @@ export async function POST(req: NextRequest) {
         return fail('Upload a WebVTT (.vtt) or SubRip (.srt) subtitle file.')
       }
       const path = storagePathFor(`wf/subtitles/${user.id}`, `${baseName.replace(/\.[a-z0-9]+$/i, '')}.vtt`)
-      await storageUpload(BUCKETS.postDocument, path, Buffer.from(vtt, 'utf8'), 'text/vtt')
-      url = storagePublicUrl(BUCKETS.postDocument, path)
+      url = await storePublicUpload(BUCKETS.postDocument, path, Buffer.from(vtt, 'utf8'), 'text/vtt')
     } else {
       // message-media — PRIVATE bucket, served through long-lived signed URLs.
       const path = storagePathFor(`messages/${user.id}`, baseName)
