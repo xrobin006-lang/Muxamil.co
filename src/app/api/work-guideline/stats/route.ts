@@ -5,28 +5,47 @@ import { getCurrencyContext } from "@/lib/wg/currency";
 export async function GET() {
   return handle(async () => {
     const user = await requireUser();
-    const [totalSubmissions, pending, awaitingDetails, approved, paid, rejected, activePrograms, unread, paidRows, currencyCtx] =
+    const [submissionStatusGroups, paidCurrencyGroups, activePrograms, unread, currencyCtx] =
       await Promise.all([
-        db.submission.count({ where: { userId: user.id } }),
-        db.submission.count({ where: { userId: user.id, status: { in: ["PENDING_VERIFICATION", "UNDER_REVIEW", "ACTION_REQUIRED"] } } }),
-        db.submission.count({ where: { userId: user.id, status: "AWAITING_PAYMENT_DETAILS" } }),
-        db.submission.count({ where: { userId: user.id, status: { in: ["APPROVED", "PAYMENT_PROCESSING"] } } }),
-        db.submission.count({ where: { userId: user.id, status: "PAID" } }),
-        db.submission.count({ where: { userId: user.id, status: "REJECTED" } }),
+        // Consolidate six per-status submission counts into one grouped query.
+        db.submission.groupBy({
+          by: ["status"],
+          where: { userId: user.id },
+          _count: { _all: true },
+        }),
+        // Aggregate paid totals in the database, grouped by currency. Never
+        // sum amounts from different currencies into one total.
+        db.submission.groupBy({
+          by: ["currency"],
+          where: { userId: user.id, status: "PAID" },
+          _sum: { amount: true },
+        }),
         db.rewardsProgram.count({ where: { isActive: true } }),
         db.notification.count({ where: { userId: user.id, isRead: false } }),
-        // Paid rows WITH their currency — totals are grouped per currency and
-        // never summed across different currencies.
-        db.submission.findMany({
-          where: { userId: user.id, status: "PAID" },
-          select: { currency: true, amount: true },
-        }),
         getCurrencyContext(),
       ]);
 
+    const submissionCounts = new Map(
+      submissionStatusGroups.map((row) => [row.status, row._count._all]),
+    );
+    const totalSubmissions = submissionStatusGroups.reduce(
+      (total, row) => total + row._count._all,
+      0,
+    );
+    const pending =
+      (submissionCounts.get("PENDING_VERIFICATION") ?? 0) +
+      (submissionCounts.get("UNDER_REVIEW") ?? 0) +
+      (submissionCounts.get("ACTION_REQUIRED") ?? 0);
+    const awaitingDetails = submissionCounts.get("AWAITING_PAYMENT_DETAILS") ?? 0;
+    const approved =
+      (submissionCounts.get("APPROVED") ?? 0) +
+      (submissionCounts.get("PAYMENT_PROCESSING") ?? 0);
+    const paid = submissionCounts.get("PAID") ?? 0;
+    const rejected = submissionCounts.get("REJECTED") ?? 0;
+
     const totalEarnedByCurrency: Record<string, number> = {};
-    for (const row of paidRows) {
-      totalEarnedByCurrency[row.currency] = (totalEarnedByCurrency[row.currency] ?? 0) + row.amount;
+    for (const row of paidCurrencyGroups) {
+      totalEarnedByCurrency[row.currency] = row._sum.amount ?? 0;
     }
     // Legacy scalar kept for backward compatibility: the total in the DEFAULT
     // currency only (zero when the member was paid in other currencies).
