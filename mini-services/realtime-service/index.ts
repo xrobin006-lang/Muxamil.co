@@ -30,13 +30,21 @@ process.on('unhandledRejection', (err) => {
   console.error('[realtime] unhandled rejection (service continues):', err)
 })
 
-const SOCKET_PORT = 3003
-const CONTROL_PORT = 3004
 // Credentials come exclusively from this service's .env (bun auto-loads it).
 // Keep the values in sync with the Next.js app's root .env.
 function env(name: string, fallback = ''): string {
   const v = process.env[name]
   return v && v.length > 0 ? v : fallback
+}
+
+// Hosting providers (including Railway) inject PORT. Self-hosted installs
+// retain the historical :3003 default; the private control API stays on
+// loopback :3004 and is never exposed as a second public port.
+const SOCKET_PORT = Number(env('PORT', '3003'))
+const CONTROL_PORT = 3004
+if (!Number.isSafeInteger(SOCKET_PORT) || SOCKET_PORT < 1 || SOCKET_PORT > 65535) {
+  console.error('[realtime] PORT must be a valid TCP port (1-65535)')
+  process.exit(1)
 }
 const INTERNAL_KEY = env('INTERNAL_API_KEY')
 const SESSION_SECRET = env('SESSION_SECRET')
