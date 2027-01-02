@@ -82,7 +82,7 @@ export function FormattedText({ text, className, inline = false }: { text: strin
   const flushList = () => {
     if (!list) return
     const Tag = list.ordered ? 'ol' : 'ul'
-    blocks.push(<Tag key={`l-${blocks.length}`} className={cn('my-1.5 space-y-0.5 pl-5', list.ordered ? 'list-decimal' : 'list-disc')}>{list.items.map((item, i) => <li key={i}>{renderInline(item, `l-${blocks.length}-${i}`)}</li>)}</Tag>)
+    blocks.push(<Tag key={`l-${blocks.length}`} className={['my-1.5 space-y-0.5 pl-5', list.ordered ? 'list-decimal' : 'list-disc'].join(' ')}>{list.items.map((item, i) => <li key={i}>{renderInline(item, `l-${blocks.length}-${i}`)}</li>)}</Tag>)
     list = null
   }
 
