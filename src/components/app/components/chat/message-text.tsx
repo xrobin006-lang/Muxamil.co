@@ -284,7 +284,7 @@ export function MessageText({
           // Unknown username (or not yet resolved) → literal text, never a fake link.
           return <span key={i}>@{seg.token}</span>
         }
-        return <span key={i}><FormattedText text={seg.text} /></span>
+        return <FormattedText key={i} text={seg.text} inline />
       })}
       {firstVideo && (
         <div className="mt-2 w-full max-w-[min(100%,520px)]">
