@@ -59,6 +59,7 @@ import type {
   StoreSettingsDTO,
 } from '@/lib/types'
 import { PremiumProductCard } from '../components/store/premium-card'
+import { FormattedText } from '../components/formatted-text'
 import { BadgeChip, MetaChip, StarRating, TypeChip, formatCompact, linkHost } from '../components/store/bits'
 import {
   CyberBackdrop,
@@ -858,12 +859,9 @@ function ProductPage({ productSlug }: { productSlug: string }) {
                 </h1>
 
                 {product.shortDescription && (
-                  <p
-                    className="mt-2 max-w-2xl whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-400"
-                    dir="auto"
-                  >
-                    {product.shortDescription}
-                  </p>
+                  <div className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-400" dir="auto">
+                    <FormattedText text={product.shortDescription} />
+                  </div>
                 )}
 
                 <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
@@ -917,12 +915,9 @@ function ProductPage({ productSlug }: { productSlug: string }) {
                 {currentTab === 'description' && (
                   <div className="space-y-5">
                     {product.description ? (
-                      <p
-                        className="whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-300"
-                        dir="auto"
-                      >
-                        {product.description}
-                      </p>
+                      <div className="text-sm leading-relaxed text-slate-300" dir="auto">
+                        <FormattedText text={product.description} />
+                      </div>
                     ) : (
                       <p className="text-sm text-slate-500">No description provided yet.</p>
                     )}
@@ -935,7 +930,7 @@ function ProductPage({ productSlug }: { productSlug: string }) {
                           </span>
                           <span className="min-w-0 break-words">
                             <span className="font-semibold">Read first — </span>
-                            {product.readFirst}
+                            <FormattedText text={product.readFirst} inline />
                           </span>
                         </p>
                       </div>
@@ -946,12 +941,9 @@ function ProductPage({ productSlug }: { productSlug: string }) {
                         <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                           🚚 Delivery Information
                         </h3>
-                        <p
-                          className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-300"
-                          dir="auto"
-                        >
-                          {product.deliveryInfo}
-                        </p>
+                        <div className="mt-2 text-sm leading-relaxed text-slate-300" dir="auto">
+                          <FormattedText text={product.deliveryInfo} />
+                        </div>
                       </div>
                     )}
 
@@ -961,12 +953,9 @@ function ProductPage({ productSlug }: { productSlug: string }) {
                           <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
                           Terms &amp; Disclaimer
                         </h3>
-                        <p
-                          className="mt-2 whitespace-pre-wrap break-words leading-relaxed text-amber-100/90"
-                          dir="auto"
-                        >
-                          {product.terms}
-                        </p>
+                        <div className="mt-2 leading-relaxed text-amber-100/90" dir="auto">
+                          <FormattedText text={product.terms} />
+                        </div>
                       </div>
                     )}
 
@@ -988,12 +977,9 @@ function ProductPage({ productSlug }: { productSlug: string }) {
                     )}
 
                     {product.customFooter?.trim() && (
-                      <p
-                        className="whitespace-pre-wrap break-words text-center text-xs leading-relaxed text-slate-500"
-                        dir="auto"
-                      >
-                        {product.customFooter}
-                      </p>
+                      <div className="text-center text-xs leading-relaxed text-slate-500" dir="auto">
+                        <FormattedText text={product.customFooter} />
+                      </div>
                     )}
                   </div>
                 )}
