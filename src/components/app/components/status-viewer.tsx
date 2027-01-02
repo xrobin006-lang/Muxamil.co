@@ -347,7 +347,7 @@ export function StatusViewer({ groups, startGroupIndex, startItem = 0, open, onC
                 )}
                 style={{ textAlign: item.textAlign || 'center' }}
               >
-                <RichText text={item.text} />
+                <RichText text={item.text ?? ''} />
               </div>
             </div>
           )}
