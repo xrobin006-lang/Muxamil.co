@@ -4,7 +4,7 @@ import { ReactNode, useState } from "react";
 import { Link, useRoute } from "@/components/work-guideline/router";
 import {
   Banknote, BookOpenText, FileSearch, Gift, GraduationCap, LayoutDashboard, Mail,
-  Menu, Palette, Settings2, ShieldCheck, Users, Wallet,
+  HelpCircle, Menu, Palette, Settings2, ShieldCheck, Users, Wallet,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Button } from "@/components/wg-ui/button";
@@ -267,6 +267,27 @@ export function AdminLayout({ children }: { children: ReactNode }) {
         </header>
 
         {children}
+        <details className="fixed bottom-4 right-4 z-50 w-[min(22rem,calc(100vw-2rem))] rounded-2xl border border-border bg-white shadow-xl">
+          <summary className="flex cursor-pointer list-none items-center gap-2 rounded-2xl px-4 py-3 text-sm font-bold text-brand">
+            <HelpCircle className="h-4 w-4 text-primary" /> Text formatting reference <span className="ms-auto text-xs font-medium text-muted-foreground">Admin only</span>
+          </summary>
+          <div className="max-h-[60vh] space-y-3 overflow-y-auto border-t border-border p-4 text-sm">
+            <p className="text-xs text-muted-foreground">These shortcuts work in supported member-facing text, posts, statuses and chats. Users do not see this guide.</p>
+            <div className="grid grid-cols-[5.5rem_1fr] gap-x-3 gap-y-2">
+              <code className="rounded bg-muted px-2 py-1">*text*</code><span><strong>Bold</strong></span>
+              <code className="rounded bg-muted px-2 py-1">_text_</code><span><em>Italic</em></span>
+              <code className="rounded bg-muted px-2 py-1">~text~</code><span><del>Strikethrough</del></span>
+              <code className="rounded bg-muted px-2 py-1">\`text\`</code><span>Inline code</span>
+              <code className="rounded bg-muted px-2 py-1">&gt; text</code><span>Quote block (start a line)</span>
+              <code className="rounded bg-muted px-2 py-1">- item</code><span>Bullet list</span>
+              <code className="rounded bg-muted px-2 py-1">1. item</code><span>Numbered list</span>
+              <code className="rounded bg-muted px-2 py-1">__text__</code><span><u>Underline</u></span>
+              <code className="rounded bg-muted px-2 py-1">==text==</code><span><mark className="rounded bg-yellow-200 px-1">Highlight</mark></span>
+              <code className="rounded bg-muted px-2 py-1">||text||</code><span>Spoiler (reveal on hover)</span>
+            </div>
+            <p className="border-t border-border pt-2 text-xs text-muted-foreground">Formatting is display-only: stored message/post text remains unchanged. HTML and scripts are never executed.</p>
+          </div>
+        </details>
       </div>
     </Reveal>
   );
