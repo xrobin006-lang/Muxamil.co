@@ -25,6 +25,7 @@ import { apiJson } from '@/lib/api-client'
 import { timeAgo } from '@/lib/pkt'
 import { cn } from '@/lib/utils'
 import type { StatusGroupDTO, StatusItemDTO, StatusViewerDTO } from '@/lib/types'
+import { renderRichText } from '@/lib/rich-text'
 import { parseSocialVideo } from '@/lib/social-video'
 import { SocialVideoEmbed } from './social-video-embed'
 
@@ -346,7 +347,7 @@ export function StatusViewer({ groups, startGroupIndex, startItem = 0, open, onC
                 )}
                 style={{ textAlign: item.textAlign || 'center' }}
               >
-                {item.text}
+                {renderRichText(item.text)}
               </p>
             </div>
           )}
@@ -362,7 +363,7 @@ export function StatusViewer({ groups, startGroupIndex, startItem = 0, open, onC
                 </h3>
                 {item.linkDesc && (
                   <p className="mt-1.5 line-clamp-3 text-sm text-white/70" dir="auto">
-                    {item.linkDesc}
+                    {renderRichText(item.linkDesc)}
                   </p>
                 )}
                 <a
@@ -400,7 +401,7 @@ export function StatusViewer({ groups, startGroupIndex, startItem = 0, open, onC
           {item.caption && item.kind !== 'text' && (
             <div className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/85 to-transparent p-4 pt-12">
               <p className="mx-auto max-w-xl whitespace-pre-wrap text-center text-sm text-white" dir="auto">
-                {item.caption}
+                {renderRichText(item.caption)}
               </p>
             </div>
           )}
