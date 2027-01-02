@@ -449,7 +449,7 @@ export default function WebsiteFeatureVideoView({ slug }: { slug: string }) {
             {video.supporting.notes.map((n, i) => (
               <li key={i} className="flex gap-2 text-sm leading-relaxed text-muted-foreground" dir="auto">
                 <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" aria-hidden="true" />
-                {n}
+                <FormattedText text={n} inline />
               </li>
             ))}
           </ul>
@@ -470,7 +470,7 @@ export default function WebsiteFeatureVideoView({ slug }: { slug: string }) {
                   className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
                   dir="auto"
                 >
-                  {l.label}
+                  <FormattedText text={l.label} inline />
                   <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
                 </a>
               </li>
