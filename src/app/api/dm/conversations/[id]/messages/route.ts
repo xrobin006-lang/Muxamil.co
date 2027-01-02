@@ -222,8 +222,14 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
       }
     }
 
-    const myControls = await dmControlsFor(user.id)
-    const peerControls = access.otherId ? await dmControlsFor(access.otherId) : null
+    // These reads are independent; resolve them together so thread-open
+    // latency is bounded by the slowest lookup, not their combined duration.
+    const [myControls, peerControls, peerProfile, flags] = await Promise.all([
+      dmControlsFor(user.id),
+      access.otherId ? dmControlsFor(access.otherId) : Promise.resolve(null),
+      access.otherId ? dmProfileById(access.otherId) : Promise.resolve(null),
+      dmFeatureFlags(),
+    ])
 
     const messages: DmMessageDTO[] = await dmMessagesToDTOs(page, {
       viewerId: user.id,
@@ -236,12 +242,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
     // Read receipts are suppressed when the admin disabled them: unread
     // counts still work (last_read_at advances internally), the peer just
     // never learns the viewer's read position.
-    let otherUser: DmUserDTO | null = null
-    if (access.otherId) {
-      const profile = await dmProfileById(access.otherId)
-      if (profile) otherUser = dmUserOut(profile)
-    }
-    const flags = await dmFeatureFlags()
+    const otherUser: DmUserDTO | null = peerProfile ? dmUserOut(peerProfile) : null
     const myLastRead = access.participants.find((p) => p.user_id === user.id)?.last_read_at ?? null
     const peerLastRead = flags.readReceipts
       ? (access.participants.find((p) => p.user_id !== user.id)?.last_read_at ?? null)
@@ -456,27 +457,30 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       senderNames,
     })
 
-    // Notification (skipped when the RECIPIENT muted the conversation) +
-    // realtime for the recipient; echo for the sender's tabs.
-    if (!peerControls.muted.includes(id)) {
-      await notifyUser({
-        userId: access.otherId,
-        type: 'dm',
-        message: `New message from ${user.fullName}`,
-        relatedId: id,
-        actorId: user.id,
-      })
-    }
-    await emitRealtime({
-      event: 'dm:new-message',
-      room: `user:${access.otherId}`,
-      payload: { conversationId: id, message: dto },
-    })
-    await emitRealtime({
-      event: 'dm:new-message',
-      room: `user:${user.id}`,
-      payload: { conversationId: id, message: dto },
-    })
+    // Notification (skipped when the RECIPIENT muted the conversation)
+    // and realtime fan-outs are independent after the message is stored.
+    // Run them together to avoid serial network waits on the send path.
+    await Promise.all([
+      peerControls.muted.includes(id)
+        ? Promise.resolve(null)
+        : notifyUser({
+            userId: access.otherId,
+            type: 'dm',
+            message: `New message from ${user.fullName}`,
+            relatedId: id,
+            actorId: user.id,
+          }),
+      emitRealtime({
+        event: 'dm:new-message',
+        room: `user:${access.otherId}`,
+        payload: { conversationId: id, message: dto },
+      }),
+      emitRealtime({
+        event: 'dm:new-message',
+        room: `user:${user.id}`,
+        payload: { conversationId: id, message: dto },
+      }),
+    ])
 
     return ok({ message: dto })
   })
