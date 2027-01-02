@@ -61,6 +61,7 @@ import { EmptyState } from './empty-state'
 import { ChatOrderCard } from './product-card'
 import { formatPrice } from '@/lib/store-format'
 import { cn } from '@/lib/utils'
+import { FormattedText } from './formatted-text'
 
 type MessagesResponse = { conversationId: string | null; messages: MessageDTO[]; hasMore: boolean }
 type ReadResponse = { success: boolean; updated: number }
@@ -436,7 +437,7 @@ function MessageBubble({
         )}
         {message.content && (
           <p className="whitespace-pre-wrap break-words text-sm leading-relaxed" dir="auto">
-            <HighlightedText text={message.content} query={highlightQuery} />
+            {highlightQuery?.trim() ? <HighlightedText text={message.content} query={highlightQuery} /> : <FormattedText text={message.content} />}
           </p>
         )}
         <span
