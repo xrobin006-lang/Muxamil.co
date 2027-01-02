@@ -206,6 +206,7 @@ export default function AdminMessages({
           <p><code>_text_</code> → <em>Italic</em></p>
           <p><code>~text~</code> / <code>~~text~~</code> → <del>Strikethrough</del></p>
           <p><code>`text`</code> → <code>Inline monospace</code></p>
+          <p><code>```text```</code> → Inline monospace (alias)</p>
           <p><code>```</code> on its own line → Fenced code block</p>
           <p><code>&gt; text</code> → Quote (start a new line)</p>
           <p><code>- item</code> / <code>1. item</code> → Bullet / numbered list</p>
