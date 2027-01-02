@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Play, Star, Clock3 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { FormattedText } from './formatted-text'
 import type { WfVideoDTO } from '@/lib/types'
 
 /**
@@ -84,11 +85,11 @@ export function WfVideoCard({
           )}
         </div>
         <h3 className={cn('line-clamp-2 font-semibold leading-snug tracking-tight', featured ? 'text-base sm:text-lg' : 'text-sm')} dir="auto">
-          {video.title}
+          <FormattedText text={video.title} inline />
         </h3>
         {video.shortDescription && (
           <p className={cn('line-clamp-2 text-xs leading-relaxed text-muted-foreground', featured && 'text-sm')} dir="auto">
-            {video.shortDescription}
+            <FormattedText text={video.shortDescription} inline />
           </p>
         )}
         <div className="mt-auto flex items-center gap-2 pt-1 text-[11px] text-muted-foreground">
