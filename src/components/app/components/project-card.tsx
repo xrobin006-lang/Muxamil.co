@@ -3,6 +3,7 @@
 import { ArrowRight, Rocket, Star } from 'lucide-react'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
+import { FormattedText } from './formatted-text'
 import type { ProjectDTO } from '@/lib/types'
 
 /**
@@ -85,9 +86,9 @@ export function ProjectCard({
           {project.name}
         </span>
         {project.shortDescription && (
-          <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground" dir="auto">
-            {project.shortDescription}
-          </p>
+          <div className="line-clamp-2 text-xs leading-relaxed text-muted-foreground" dir="auto">
+            <FormattedText text={project.shortDescription} inline />
+          </div>
         )}
         <span className="mt-auto flex items-center gap-1 pt-2.5 text-xs font-medium text-primary">
           View Project
