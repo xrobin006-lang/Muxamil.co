@@ -849,7 +849,7 @@ function ProductPage({ productSlug }: { productSlug: string }) {
                   className="mt-3 flex flex-wrap items-center gap-2 text-2xl font-bold leading-tight tracking-tight text-white sm:text-3xl"
                   dir="auto"
                 >
-                  <span className="min-w-0 break-words">{product.name}</span>
+                  <span className="min-w-0 break-words"><FormattedText text={product.name} inline /></span>
                   {isFeatured && (
                     <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-400/40 bg-amber-400/10 px-2 py-0.5 text-[11px] font-semibold text-amber-300">
                       <Star className="h-3 w-3 fill-current" aria-hidden="true" />
