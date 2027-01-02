@@ -40,6 +40,7 @@ import { useAppStore } from '@/stores/app-store'
 import { cn } from '@/lib/utils'
 import { AdminPostEditorDialog } from './admin-post-editor-dialog'
 import { AdminPostNumbersDialog } from './admin-post-numbers-dialog'
+import { RichText } from './rich-text'
 
 type AnyPost =
   | (PostDTO & { kind?: 'official' })
@@ -477,7 +478,7 @@ export function PostCard({
             )}
             dir="auto"
           >
-            {post.content}
+            <RichText text={post.content} />
           </p>
           {isOfficial && isLongContent(post.content) && (
             <button
