@@ -82,7 +82,7 @@ export function ProductCard({
       {/* Body */}
       <span className="flex flex-1 flex-col gap-1.5 p-3.5">
         <span className="line-clamp-2 break-words text-sm font-semibold leading-snug" dir="auto">
-          {product.name}
+          <FormattedText text={product.name} inline />
         </span>
         {product.shortDescription && (
           <div className="line-clamp-2 text-xs leading-relaxed text-muted-foreground" dir="auto">
