@@ -832,6 +832,10 @@ export function DmThread({
     }
   }, [deleteTarget, conversationId])
 
+  const handleForward = useCallback((message: DmMessageDTO) => {
+    setForwardId(message.id)
+  }, [])
+
   // ---- Search in conversation --------------------------------------------------
 
   const searchDebounce = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -977,9 +981,9 @@ export function DmThread({
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       {/* Header */}
-      <header className="flex shrink-0 items-center gap-2 border-b bg-card px-3 py-2.5 sm:px-4">
+      <header className="flex shrink-0 items-center gap-2 border-b bg-card/95 px-3 py-3 shadow-[0_1px_0_rgba(15,23,42,0.02)] backdrop-blur sm:px-5">
         {onBack && (
           <Button
             variant="ghost"
@@ -1150,7 +1154,7 @@ export function DmThread({
       )}
 
       {/* Messages */}
-      <div className="relative flex min-h-0 flex-1 flex-col">
+      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
         <div
           ref={scrollRef}
           onScroll={() => {
@@ -1162,7 +1166,7 @@ export function DmThread({
             if (nearBottom) setNewBelow(0)
             if (nearBottom && hasMore) void loadOlder()
           }}
-          className="chat-pattern min-h-0 flex-1 overflow-y-auto px-3 py-4 scrollbar-thin sm:px-4"
+          className="chat-pattern min-h-0 flex-1 overflow-y-auto px-4 py-5 scrollbar-thin sm:px-6 lg:px-8"
           role="log"
           aria-label="Message history"
         >
@@ -1291,7 +1295,7 @@ export function DmThread({
                             onReact={handleReact}
                             onEdit={beginEdit}
                             onDelete={setDeleteTarget}
-                            onForward={(m) => setForwardId(m.id)}
+                            onForward={handleForward}
                           />
                         )}
                       </div>
@@ -1330,7 +1334,7 @@ export function DmThread({
       </div>
 
       {/* Composer */}
-      <div className="shrink-0 border-t bg-card p-3 sm:px-4">
+      <div className="shrink-0 border-t bg-card/95 px-3 py-3 shadow-[0_-8px_24px_-24px_rgba(15,23,42,0.5)] sm:px-5 sm:py-4">
         {!chatEnabled ? (
           <div
             className="flex items-center justify-center gap-2 rounded-2xl border bg-muted/40 px-3 py-3 text-center text-sm text-muted-foreground"
