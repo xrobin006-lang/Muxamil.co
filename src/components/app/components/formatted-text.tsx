@@ -131,5 +131,5 @@ export function FormattedText({ text, className }: { text: string; className?: s
   if (code) blocks.push(<pre key={`c-${blocks.length}`} className="my-1.5 overflow-x-auto rounded-lg bg-muted/80 p-2 font-mono text-[0.9em]"><code>{code.join('\n')}</code></pre>)
   flushParagraph()
   flushList()
-  return <span className={cn('whitespace-pre-wrap break-words', className)}>{blocks.map((block, i) => <span key={i}>{i > 0 && <br />}{block}</span>)}</span>
+  return <div className={cn('whitespace-pre-wrap break-words', className)}>{blocks.map((block, i) => <div key={i}>{i > 0 && <br />}{block}</div>)}</div>
 }
