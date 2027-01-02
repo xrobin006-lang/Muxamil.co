@@ -22,6 +22,7 @@ assert.match(render('- first\n- second'), /<ul[^>]*>[\s\S]*<li>first<\/li>[\s\S]
 assert.match(render('1. first\n2. second'), /<ol[^>]*>[\s\S]*<li>first<\/li>[\s\S]*<li>second<\/li>[\s\S]*<\/ol>/)
 assert.match(render('# Heading'), /<h1[^>]*>Heading<\/h1>/)
 assert.match(render('## Heading two'), /<h2[^>]*>Heading two<\/h2>/)
+assert.match(render('### Heading three'), /<h3[^>]*>Heading three<\/h3>/)
 assert.match(render('---'), /<hr[^>]*\/>/)
 const fence = tick.repeat(3)
 assert.match(render(fence + '\n*literal*\n' + fence), /<pre[^>]*>[\s\S]*\*literal\*[\s\S]*<\/pre>/)
