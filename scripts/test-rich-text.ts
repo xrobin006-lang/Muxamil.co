@@ -28,8 +28,11 @@ const fence = tick.repeat(3)
 assert.match(render(fence + '\n*literal*\n' + fence), /<pre[^>]*>[\s\S]*\*literal\*[\s\S]*<\/pre>/)
 
 const unsafe = render('<script>alert(1)</script> *safe*')
+const unsafeUppercase = render('<SCRIPT>alert(1)</SCRIPT> *safe*')
 assert.match(unsafe, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/)
-assert.doesNotMatch(unsafe, /<script>/)
+assert.match(unsafeUppercase, /&lt;SCRIPT&gt;alert\(1\)&lt;\/SCRIPT&gt;/)
+assert.doesNotMatch(unsafe, /<script>/i)
+assert.doesNotMatch(unsafeUppercase, /<script>/i)
 
 // Inline title/label contexts are restricted to inline elements only.
 const inline = render('# not a heading\n- not a list\n> not a quote', true)
