@@ -464,14 +464,14 @@ export function PostCard({
       {post.title && (
         <div className={cn('px-4 sm:px-5', post.content ? 'pb-2.5' : 'pb-1')}>
           <h3 className="text-lg font-semibold leading-snug tracking-tight" dir="auto">
-            <FormattedText text={post.title} />
+            <FormattedText text={post.title} inline />
           </h3>
         </div>
       )}
 
       {post.content && (
         <div className={cn('px-4 sm:px-5', isOfficial ? 'pb-2.5' : '')}>
-          <p
+          <div
             className={cn(
               'whitespace-pre-wrap break-words text-[15px] leading-relaxed text-foreground/90',
               isOfficial && !expanded && isLongContent(post.content) && 'line-clamp-6',
@@ -479,7 +479,7 @@ export function PostCard({
             dir="auto"
           >
             <FormattedText text={post.content} />
-          </p>
+          </div>
           {isOfficial && isLongContent(post.content) && (
             <button
               type="button"
