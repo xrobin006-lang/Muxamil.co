@@ -1,0 +1,39 @@
+import assert from 'node:assert/strict'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { FormattedText } from '../src/components/app/components/formatted-text'
+
+function render(text: string, inline = false) {
+  return renderToStaticMarkup(createElement(FormattedText, { text, inline }))
+}
+
+const bold = render('Meri *Baat* Suno')
+assert.match(bold, /Meri <strong[^>]*>Baat<\/strong> Suno/)
+assert.match(render('**bold** and __also bold__'), /<strong[^>]*>bold<\/strong>/)
+assert.match(render('_italic_'), /<em>italic<\/em>/)
+assert.match(render('~old~ and ~~removed~~'), /<del>old<\/del>/)
+assert.match(render('++underlined++'), /<u>underlined<\/u>/)
+assert.match(render('==important=='), /<mark[^>]*>important<\/mark>/)
+assert.match(render('||spoiler||'), /<span[^>]*blur[^>]*>spoiler<\/span>/)
+const tick = String.fromCharCode(96)
+assert.match(render(tick + 'const x = 1' + tick), /<code[^>]*>const x = 1<\/code>/)
+assert.match(render('> quoted text'), /<blockquote[^>]*>quoted text<\/blockquote>/)
+assert.match(render('- first\n- second'), /<ul[^>]*>[\s\S]*<li>first<\/li>[\s\S]*<li>second<\/li>[\s\S]*<\/ul>/)
+assert.match(render('1. first\n2. second'), /<ol[^>]*>[\s\S]*<li>first<\/li>[\s\S]*<li>second<\/li>[\s\S]*<\/ol>/)
+assert.match(render('# Heading'), /<h1[^>]*>Heading<\/h1>/)
+assert.match(render('## Heading two'), /<h2[^>]*>Heading two<\/h2>/)
+assert.match(render('---'), /<hr[^>]*\/>/)
+const fence = tick.repeat(3)
+assert.match(render(fence + '\n*literal*\n' + fence), /<pre[^>]*>[\s\S]*\*literal\*[\s\S]*<\/pre>/)
+
+const unsafe = render('<script>alert(1)</script> *safe*')
+assert.match(unsafe, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/)
+assert.doesNotMatch(unsafe, /<script>/)
+
+// Inline title/label contexts are restricted to inline elements only.
+const inline = render('# not a heading\n- not a list\n> not a quote', true)
+assert.doesNotMatch(inline, /<(?:h[1-6]|ul|ol|blockquote|pre|hr)\b/)
+assert.match(inline, /# not a heading/)
+assert.match(inline, /- not a list/)
+
+console.log('Rich-text formatting regression tests passed.')
