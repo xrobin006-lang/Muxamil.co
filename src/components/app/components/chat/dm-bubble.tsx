@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useState } from 'react'
+import { memo, useCallback, useState } from 'react'
 import { toast } from 'sonner'
 import {
   Check,
@@ -109,7 +109,7 @@ export function ReactionChips({
  * Grouping: consecutive messages from the same sender render tighter with
  * the avatar shown once and the timestamp on the group's last message only.
  */
-export function DmBubble({
+function DmBubbleContent({
   message,
   isOwn,
   readByPeer,
@@ -192,7 +192,7 @@ export function DmBubble({
         />
       )}
 
-      <div className={cn('relative flex max-w-[85%] flex-col sm:max-w-[72%]', isOwn ? 'items-end' : 'items-start')}>
+      <div className={cn('relative flex max-w-[88%] flex-col sm:max-w-[76%]', isOwn ? 'items-end' : 'items-start')}>
         {/* Forwarded label */}
         {message.forwardedFrom && !deleted && (
           <p
@@ -461,3 +461,5 @@ export function DmBubble({
     </div>
   )
 }
+
+export const DmBubble = memo(DmBubbleContent)
