@@ -242,7 +242,7 @@ export default function ProjectView({ projectSlug }: { projectSlug: string }) {
             className="mt-3 flex flex-wrap items-center gap-2 text-xl font-bold leading-tight tracking-tight sm:text-2xl"
           >
             <span className="min-w-0 break-words" dir="auto">
-              {project.name}
+              <FormattedText text={project.name} inline />
             </span>
             {project.featured && (
               <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-600 ring-1 ring-amber-500/30">
