@@ -83,6 +83,9 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Test safe rich-text formatting
+        run: npm run test:rich-text
+
       - name: Set up Bun for realtime sidecar
         uses: oven-sh/setup-bun@v2
         with:
