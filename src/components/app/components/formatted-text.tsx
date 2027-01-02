@@ -68,7 +68,7 @@ function renderInline(input: string, keyPrefix: string): ReactNode[] {
 }
 
 /** Safe, lightweight Markdown-like formatting shared by user-generated text surfaces. */
-export function FormattedText({ text, className }: { text: string; className?: string }) {
+export function FormattedText({ text, className, inline = false }: { text: string; className?: string; inline?: boolean }) {
   if (!text) return null
   const lines = text.replace(/\r\n?/g, '\n').split('\n')
   const blocks: ReactNode[] = []
@@ -131,5 +131,5 @@ export function FormattedText({ text, className }: { text: string; className?: s
   if (code) blocks.push(<pre key={`c-${blocks.length}`} className="my-1.5 overflow-x-auto rounded-lg bg-muted/80 p-2 font-mono text-[0.9em]"><code>{code.join('\n')}</code></pre>)
   flushParagraph()
   flushList()
-  return <div className={cn('whitespace-pre-wrap break-words', className)}>{blocks.map((block, i) => <div key={i}>{i > 0 && <br />}{block}</div>)}</div>
+  return inline ? <>{blocks.map((block, i) => <span key={i}>{i > 0 && <br />}{block}</span>)}</> : <div className={cn('whitespace-pre-wrap break-words', className)}>{blocks.map((block, i) => <div key={i}>{i > 0 && <br />}{block}</div>)}</div>
 }
