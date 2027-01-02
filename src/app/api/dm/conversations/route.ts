@@ -10,6 +10,7 @@ import {
   CHAT_RESTRICTED_MESSAGE,
   attachmentLabel,
   dmControlsFor,
+  dmControlsForMany,
   dmFeatureFlags,
   dmProfileById,
   dmRestrictionFor,
@@ -184,9 +185,12 @@ export async function GET() {
     const user = await getActiveUser()
     if (!user) return errors.unauthorized()
 
-    const controls = await dmControlsFor(user.id)
-    const flags = await dmFeatureFlags()
-    const meRestricted = (await dmRestrictionFor(user.id)) !== null
+    const [controls, flags, restriction] = await Promise.all([
+      dmControlsFor(user.id),
+      dmFeatureFlags(),
+      dmRestrictionFor(user.id),
+    ])
+    const meRestricted = restriction !== null
 
     const { data: mine, error } = await supabase
       .from('conversation_participants')
@@ -227,26 +231,33 @@ export async function GET() {
     }
 
     const otherUserIds = [...new Set(otherIdByConvo.values())]
-    const profileById = new Map<string, DmProfileRow>()
-    if (otherUserIds.length > 0) {
-      const { data: profiles, error: profilesError } = await supabase
-        .from('mux_profiles')
-        .select('id,full_name,username,avatar_url,is_verified,status,role,last_active_at')
-        .in('id', otherUserIds)
-        .limit(PARTICIPANT_SCAN_LIMIT)
-      if (profilesError) throw new Error(profilesError.message)
-      for (const p of (profiles as unknown as DmProfileRow[]) ?? []) profileById.set(p.id, p)
-    }
+    // Resolve independent inbox reads together. Peer controls are fetched
+    // in one request rather than one profile query per conversation.
+    const profilesPromise = otherUserIds.length > 0
+      ? supabase
+          .from('mux_profiles')
+          .select('id,full_name,username,avatar_url,is_verified,status,role,last_active_at')
+          .in('id', otherUserIds)
+          .limit(PARTICIPANT_SCAN_LIMIT)
+      : Promise.resolve({ data: [] as DmProfileRow[], error: null })
 
-    // Newest message per conversation (newest-first scan → first hit wins) and
-    // unread counts derived from each row's last_read_at.
-    const { data: recent, error: recentError } = await supabase
-      .from('messages')
-      .select('id,conversation_id,sender_id,body,created_at')
-      .in('conversation_id', convoIds)
-      .order('created_at', { ascending: false })
-      .limit(1000)
-    if (recentError) throw new Error(recentError.message)
+    const [profilesResult, recentResult, peerControlsById] = await Promise.all([
+      profilesPromise,
+      supabase
+        .from('messages')
+        .select('id,conversation_id,sender_id,body,created_at')
+        .in('conversation_id', convoIds)
+        .order('created_at', { ascending: false })
+        .limit(1000),
+      dmControlsForMany(otherUserIds),
+    ])
+
+    if (profilesResult.error) throw new Error(profilesResult.error.message)
+    if (recentResult.error) throw new Error(recentResult.error.message)
+
+    const profileById = new Map<string, DmProfileRow>()
+    for (const p of (profilesResult.data as unknown as DmProfileRow[]) ?? []) profileById.set(p.id, p)
+    const recent = recentResult.data
 
     const lastByConvo = new Map<string, MessageLite>()
     const unreadByConvo = new Map<string, number>()
@@ -261,13 +272,12 @@ export async function GET() {
       }
     }
 
-    // Peer block map (which peers block the caller) — batched read of the
-    // peers' controls.
-    const peerControls = await Promise.all(otherUserIds.map((id) => dmControlsFor(id)))
+    // Peer block map (which peers block the caller), derived from the
+    // single batched controls read above.
     const peerBlocksMe = new Set<string>()
-    peerControls.forEach((c, i) => {
-      if (c.blocked.includes(user.id)) peerBlocksMe.add(otherUserIds[i])
-    })
+    for (const id of otherUserIds) {
+      if (peerControlsById.get(id)?.blocked.includes(user.id)) peerBlocksMe.add(id)
+    }
 
     const conversations: DmConversationDTO[] = conversationRows.flatMap((c) => {
       const otherId = otherIdByConvo.get(c.id)
