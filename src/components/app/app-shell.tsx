@@ -621,7 +621,7 @@ export default function AppShell({ onLogout }: { onLogout: () => void }) {
             its own dynamic top navigation) */}
         {!storeImmersive && (
         <header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur supports-[backdrop-filter]:bg-background/70">
-          <div className="mx-auto flex h-16 max-w-4xl items-center gap-1.5 px-3 sm:gap-2 sm:px-4">
+          <div className={cn('mx-auto flex h-16 w-full items-center gap-1.5 px-3 sm:gap-2 sm:px-4', view.name === 'dm' ? 'max-w-7xl' : 'max-w-4xl')}>
             {/* Mobile menu (opens the sidebar sheet) */}
             <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
               <SheetTrigger asChild>
@@ -784,9 +784,11 @@ export default function AppShell({ onLogout }: { onLogout: () => void }) {
           className={
             storeImmersive
               ? 'w-full flex-1'
-              : view.name === 'admin-work-guideline'
-                ? 'mx-auto w-full max-w-7xl flex-1 px-3 pb-28 pt-5 sm:px-5 lg:pb-10'
-                : 'mx-auto w-full max-w-4xl flex-1 px-3 pb-28 pt-5 sm:px-4 lg:pb-10'
+              : view.name === 'dm'
+                ? 'mx-auto min-h-0 w-full max-w-7xl flex-1 px-3 pb-28 pt-4 sm:px-5 lg:pb-10'
+                : view.name === 'admin-work-guideline'
+                  ? 'mx-auto w-full max-w-7xl flex-1 px-3 pb-28 pt-5 sm:px-5 lg:pb-10'
+                  : 'mx-auto w-full max-w-4xl flex-1 px-3 pb-28 pt-5 sm:px-4 lg:pb-10'
           }
         >
           {view.name !== 'notifications' && <PushNotificationOnboarding accountKey={user.email.toLowerCase()} className="mb-4" />}

@@ -285,10 +285,10 @@ export default function DmView({ initialConversationId }: { initialConversationI
   const selectedConvo = conversations.find((c) => c.id === selectedId) ?? null
 
   return (
-    <div className="flex h-[calc(100dvh-190px)] min-h-0 flex-col overflow-hidden rounded-2xl border bg-card shadow-sm md:grid md:grid-cols-[minmax(280px,340px)_1fr] md:grid-rows-1">
+    <div className="flex h-[calc(100dvh-190px)] min-h-[420px] w-full min-w-0 flex-col overflow-hidden rounded-[1.5rem] border bg-card shadow-[0_18px_55px_-32px_rgba(15,23,42,0.38)] ring-1 ring-black/[0.03] md:grid md:grid-cols-[minmax(280px,320px)_minmax(0,1fr)] md:grid-rows-1 xl:grid-cols-[minmax(300px,360px)_minmax(0,1fr)]">
       {/* Conversation list */}
       <aside
-        className={cn('flex min-h-0 flex-1 flex-col border-b md:border-b-0 md:border-r', selectedId && 'hidden md:flex')}
+        className={cn('flex min-h-0 flex-1 flex-col border-b bg-card/95 md:border-b-0 md:border-r', selectedId && 'hidden md:flex')}
         aria-label="Conversations"
       >
         <div className="shrink-0 space-y-2.5 border-b bg-card/95 px-3 py-3 sm:px-4">
@@ -584,7 +584,7 @@ export default function DmView({ initialConversationId }: { initialConversationI
       </aside>
 
       {/* Thread pane */}
-      <section className={cn('flex min-h-0 flex-1 flex-col', !selectedId && 'hidden md:flex')} aria-label="Conversation">
+      <section className={cn('flex min-h-0 min-w-0 flex-1 flex-col bg-background/30', !selectedId && 'hidden md:flex')} aria-label="Conversation">
         {selectedId ? (
           <DmThread
             key={selectedId}
