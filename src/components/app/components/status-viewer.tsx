@@ -401,7 +401,7 @@ export function StatusViewer({ groups, startGroupIndex, startItem = 0, open, onC
           {item.caption && item.kind !== 'text' && (
             <div className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/85 to-transparent p-4 pt-12">
               <div className="mx-auto max-w-xl whitespace-pre-wrap text-center text-sm text-white" dir="auto">
-                <RichText text={item.caption} />
+                <RichText text={item.caption ?? ''} />
               </div>
             </div>
           )}
