@@ -83,7 +83,7 @@ export function ProjectCard({
       {/* Body */}
       <span className="flex flex-1 flex-col gap-1.5 p-4 pt-3.5">
         <span className="line-clamp-2 break-words text-sm font-semibold leading-snug" dir="auto">
-          {project.name}
+          <FormattedText text={project.name} inline />
         </span>
         {project.shortDescription && (
           <div className="line-clamp-2 text-xs leading-relaxed text-muted-foreground" dir="auto">
