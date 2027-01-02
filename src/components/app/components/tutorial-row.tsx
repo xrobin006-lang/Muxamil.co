@@ -4,6 +4,7 @@ import { SmartIcon } from '@/lib/learning/icon-component'
 import { smartTutorialIcon, CATEGORY_ICON_FALLBACK } from '@/lib/learning/icons'
 import { Play, ChevronRight, Clock3, Bookmark } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { FormattedText } from './formatted-text'
 import type { WfVideoDTO } from '@/lib/types'
 
 /**
@@ -86,11 +87,11 @@ export function TutorialRow({
       {/* CENTER — title / description / meta */}
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-semibold leading-snug tracking-tight" dir="auto">
-          {video.title}
+          <FormattedText text={video.title} inline />
         </span>
         {video.shortDescription && (
           <span className="mt-0.5 block truncate text-xs leading-relaxed text-muted-foreground" dir="auto">
-            {video.shortDescription}
+            <FormattedText text={video.shortDescription} inline />
           </span>
         )}
         <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] font-medium uppercase tracking-wide text-muted-foreground/90">
