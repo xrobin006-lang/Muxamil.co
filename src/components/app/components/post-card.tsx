@@ -40,6 +40,7 @@ import { useAppStore } from '@/stores/app-store'
 import { cn } from '@/lib/utils'
 import { AdminPostEditorDialog } from './admin-post-editor-dialog'
 import { AdminPostNumbersDialog } from './admin-post-numbers-dialog'
+import { FormattedText } from './formatted-text'
 
 type AnyPost =
   | (PostDTO & { kind?: 'official' })
@@ -463,7 +464,7 @@ export function PostCard({
       {post.title && (
         <div className={cn('px-4 sm:px-5', post.content ? 'pb-2.5' : 'pb-1')}>
           <h3 className="text-lg font-semibold leading-snug tracking-tight" dir="auto">
-            {post.title}
+            <FormattedText text={post.title} />
           </h3>
         </div>
       )}
@@ -477,7 +478,7 @@ export function PostCard({
             )}
             dir="auto"
           >
-            {post.content}
+            <FormattedText text={post.content} />
           </p>
           {isOfficial && isLongContent(post.content) && (
             <button
