@@ -202,16 +202,18 @@ export default function AdminMessages({
       <details className="col-span-full border-b bg-muted/30 px-3 py-2 text-xs">
         <summary className="cursor-pointer select-none font-semibold text-muted-foreground">Admin guide · Text formatting codes</summary>
         <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          <p><code>*text*</code> → <strong>Bold</strong></p>
+          <p><code>*text*</code> / <code>**text**</code> / <code>__text__</code> → <strong>Bold</strong></p>
           <p><code>_text_</code> → <em>Italic</em></p>
-          <p><code>~text~</code> or <code>~~text~~</code> → <del>Strikethrough</del></p>
-          <p><code>`text`</code> or <code>```text```</code> → <code>Monospace</code></p>
-          <p><code>&gt; text</code> → Quote block</p>
-          <p><code>- item</code> / <code>1. item</code> → Lists</p>
-          <p><code>||text||</code> → Spoiler (hover/focus to reveal)</p>
+          <p><code>~text~</code> / <code>~~text~~</code> → <del>Strikethrough</del></p>
+          <p><code>`text`</code> → <code>Inline monospace</code></p>
+          <p><code>```</code> on its own line → Fenced code block</p>
+          <p><code>&gt; text</code> → Quote (start a new line)</p>
+          <p><code>- item</code> / <code>1. item</code> → Bullet / numbered list</p>
+          <p><code>||text||</code> → Spoiler (focus/hover to reveal)</p>
           <p><code>==text==</code> → <mark>Highlight</mark></p>
           <p><code>++text++</code> → <u>Underline</u></p>
-          <p><code>---</code> → Divider</p>
+          <p><code># Heading</code> / <code>## Heading</code> / <code>### Heading</code> → Headings</p>
+          <p><code>---</code> / <code>___</code> / <code>***</code> → Divider</p>
         </div>
         <p className="mt-2 text-muted-foreground">Only valid paired markers are formatted. HTML is never executed. This guide is visible only in Admin Chat.</p>
       </details>
