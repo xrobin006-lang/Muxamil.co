@@ -339,7 +339,7 @@ export function StatusViewer({ groups, startGroupIndex, startItem = 0, open, onC
               className="flex h-full w-full items-center justify-center p-8 text-center"
               style={{ backgroundColor: item.textBg || '#0f172a' }}
             >
-              <p
+              <div
                 dir="auto"
                 className={cn(
                   'max-w-lg whitespace-pre-wrap text-xl font-semibold leading-relaxed sm:text-2xl',
@@ -348,7 +348,7 @@ export function StatusViewer({ groups, startGroupIndex, startItem = 0, open, onC
                 style={{ textAlign: item.textAlign || 'center' }}
               >
                 <FormattedText text={item.text} />
-              </p>
+              </div>
             </div>
           )}
 
@@ -400,9 +400,9 @@ export function StatusViewer({ groups, startGroupIndex, startItem = 0, open, onC
           {/* Caption */}
           {item.caption && item.kind !== 'text' && (
             <div className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/85 to-transparent p-4 pt-12">
-              <p className="mx-auto max-w-xl whitespace-pre-wrap text-center text-sm text-white" dir="auto">
+              <div className="mx-auto max-w-xl whitespace-pre-wrap text-center text-sm text-white" dir="auto">
                 <FormattedText text={item.caption} />
-              </p>
+              </div>
             </div>
           )}
 
