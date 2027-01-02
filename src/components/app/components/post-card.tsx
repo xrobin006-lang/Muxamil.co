@@ -471,7 +471,7 @@ export function PostCard({
 
       {post.content && (
         <div className={cn('px-4 sm:px-5', isOfficial ? 'pb-2.5' : '')}>
-          <p
+          <div
             className={cn(
               'whitespace-pre-wrap break-words text-[15px] leading-relaxed text-foreground/90',
               isOfficial && !expanded && isLongContent(post.content) && 'line-clamp-6',
@@ -479,7 +479,7 @@ export function PostCard({
             dir="auto"
           >
             <RichText text={post.content} />
-          </p>
+          </div>
           {isOfficial && isLongContent(post.content) && (
             <button
               type="button"
