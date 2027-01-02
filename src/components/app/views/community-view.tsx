@@ -15,6 +15,7 @@ import { UserAvatar } from '../components/user-avatar'
 import { VerifiedBadge } from '../components/verified-badge'
 import { EmptyState } from '../components/empty-state'
 import { PostCard } from '../components/post-card'
+import { FormattedText } from '../components/formatted-text'
 
 type PublicCommunityResponse = {
   community: CommunityDTO
@@ -252,9 +253,9 @@ export default function CommunityView({ communityId }: { communityId: string }) 
               {community.name}
             </h2>
             {community.description && (
-              <p className="mt-1.5 max-w-2xl whitespace-pre-wrap break-words text-sm leading-relaxed text-muted-foreground" dir="auto">
-                {community.description}
-              </p>
+              <div className="mt-1.5 max-w-2xl text-sm leading-relaxed text-muted-foreground" dir="auto">
+                <FormattedText text={community.description} />
+              </div>
             )}
 
             <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">

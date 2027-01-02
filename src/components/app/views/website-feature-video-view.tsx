@@ -21,6 +21,7 @@ import { cn } from '@/lib/utils'
 import type { WfVideoDTO, SocialVideoEmbedDTO } from '@/lib/types'
 import { SocialVideoEmbed } from '../components/social-video-embed'
 import { parseSocialVideo } from '@/lib/social-video'
+import { FormattedText } from '../components/formatted-text'
 
 /**
  * Tutorial watching page (spec §7) — the premium viewing experience.
@@ -330,9 +331,9 @@ export default function WebsiteFeatureVideoView({ slug }: { slug: string }) {
             <span className="text-xs text-muted-foreground">· {video.sourceLabel}</span>
           )}
         </div>
-        <h1 className="text-xl font-bold leading-snug tracking-tight sm:text-2xl" dir="auto">{video.title}</h1>
+        <h1 className="text-xl font-bold leading-snug tracking-tight sm:text-2xl" dir="auto"><FormattedText text={video.title} inline /></h1>
         {video.shortDescription && (
-          <p className="text-sm leading-relaxed text-muted-foreground" dir="auto">{video.shortDescription}</p>
+          <div className="text-sm leading-relaxed text-muted-foreground" dir="auto"><FormattedText text={video.shortDescription} /></div>
         )}
         <div className="flex flex-wrap items-center gap-2 pt-1">
           <Button size="sm" variant="outline" onClick={() => void toggleSave()} disabled={!user || !savedChecked} aria-pressed={saved}>
@@ -371,9 +372,9 @@ export default function WebsiteFeatureVideoView({ slug }: { slug: string }) {
             <NotebookPen className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
             About this tutorial
           </h2>
-          <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground" dir="auto">
-            {video.fullDescription}
-          </p>
+          <div className="mt-2 text-sm leading-relaxed text-muted-foreground" dir="auto">
+            <FormattedText text={video.fullDescription} />
+          </div>
         </div>
       )}
 
@@ -406,7 +407,7 @@ export default function WebsiteFeatureVideoView({ slug }: { slug: string }) {
                       <span className="shrink-0 rounded bg-violet-500/10 px-1.5 py-0.5 font-mono text-xs tabular-nums text-violet-700 dark:text-violet-300">
                         {c.timestamp}
                       </span>
-                      <span dir="auto" className="flex-1">{c.title}</span>
+                      <span dir="auto" className="flex-1"><FormattedText text={c.title} inline /></span>
                       <span className="shrink-0 text-[11px] text-muted-foreground">jump</span>
                     </button>
                   </li>
@@ -431,8 +432,8 @@ export default function WebsiteFeatureVideoView({ slug }: { slug: string }) {
                   {i + 1}
                 </span>
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold" dir="auto">{s.title}</p>
-                  {s.body && <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground" dir="auto">{s.body}</p>}
+                  <div className="text-sm font-semibold" dir="auto"><FormattedText text={s.title} inline /></div>
+                  {s.body && <div className="mt-0.5 text-sm leading-relaxed text-muted-foreground" dir="auto"><FormattedText text={s.body} /></div>}
                 </div>
               </li>
             ))}
@@ -448,7 +449,7 @@ export default function WebsiteFeatureVideoView({ slug }: { slug: string }) {
             {video.supporting.notes.map((n, i) => (
               <li key={i} className="flex gap-2 text-sm leading-relaxed text-muted-foreground" dir="auto">
                 <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" aria-hidden="true" />
-                {n}
+                <FormattedText text={n} inline />
               </li>
             ))}
           </ul>
@@ -469,7 +470,7 @@ export default function WebsiteFeatureVideoView({ slug }: { slug: string }) {
                   className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
                   dir="auto"
                 >
-                  {l.label}
+                  <FormattedText text={l.label} inline />
                   <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
                 </a>
               </li>

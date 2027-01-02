@@ -31,6 +31,7 @@ import { UserAvatar } from '../components/user-avatar'
 import { VerifiedBadge } from '../components/verified-badge'
 import { ProfileBanner } from '../components/profile-banner'
 import { ImageEditorDialog, type ImageFit } from '../components/image-editor'
+import { FormattedText } from '../components/formatted-text'
 
 /** Contract of GET /api/community — `posts` is a SIBLING of `community`,
  *  containing all of the owner's community posts (any status). */
@@ -585,9 +586,9 @@ export default function ProfileView() {
             <p className="mt-0.5 text-sm text-muted-foreground">@{user.username}</p>
 
             {user.bio && (
-              <p className="mt-3 whitespace-pre-wrap break-words text-[15px] leading-relaxed" dir="auto">
-                {user.bio}
-              </p>
+              <div className="mt-3 text-[15px] leading-relaxed" dir="auto">
+                <FormattedText text={user.bio} />
+              </div>
             )}
 
             <div className="mt-4 flex flex-wrap gap-2">
@@ -664,9 +665,9 @@ export default function ProfileView() {
                     {community.name}
                   </p>
                   {community.description && (
-                    <p className="mt-1 line-clamp-2 text-sm leading-snug text-muted-foreground" dir="auto">
-                      {community.description}
-                    </p>
+                    <div className="mt-1 line-clamp-2 text-sm leading-snug text-muted-foreground" dir="auto">
+                      <FormattedText text={community.description} />
+                    </div>
                   )}
                   <p className="mt-1.5 text-xs text-muted-foreground">
                     {communityPostCount} post{communityPostCount === 1 ? '' : 's'} ·{' '}

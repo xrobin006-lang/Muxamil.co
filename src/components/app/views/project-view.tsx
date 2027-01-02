@@ -22,6 +22,7 @@ import type { ProjectDTO } from '@/lib/types'
 import { EmptyState } from '../components/empty-state'
 import { parseSocialVideo } from '@/lib/social-video'
 import { SocialVideoEmbed } from '../components/social-video-embed'
+import { FormattedText } from '../components/formatted-text'
 
 type ProjectResponse = { project: ProjectDTO }
 
@@ -241,7 +242,7 @@ export default function ProjectView({ projectSlug }: { projectSlug: string }) {
             className="mt-3 flex flex-wrap items-center gap-2 text-xl font-bold leading-tight tracking-tight sm:text-2xl"
           >
             <span className="min-w-0 break-words" dir="auto">
-              {project.name}
+              <FormattedText text={project.name} inline />
             </span>
             {project.featured && (
               <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-600 ring-1 ring-amber-500/30">
@@ -252,12 +253,9 @@ export default function ProjectView({ projectSlug }: { projectSlug: string }) {
           </h1>
 
           {project.shortDescription && (
-            <p
-              className="mt-2 max-w-2xl whitespace-pre-wrap break-words text-sm leading-relaxed text-muted-foreground"
-              dir="auto"
-            >
-              {project.shortDescription}
-            </p>
+            <div className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground" dir="auto">
+              <FormattedText text={project.shortDescription} />
+            </div>
           )}
 
           {(project.websiteUrl || project.videoUrl) && (
@@ -294,12 +292,9 @@ export default function ProjectView({ projectSlug }: { projectSlug: string }) {
         <section aria-labelledby="project-overview" className="space-y-3 rise-in" style={{ animationDelay: '100ms' }}>
           <SectionHeading id="project-overview">Overview</SectionHeading>
           <div className="rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
-            <p
-              className="whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground/90"
-              dir="auto"
-            >
-              {project.description}
-            </p>
+            <div className="text-sm leading-relaxed text-foreground/90" dir="auto">
+              <FormattedText text={project.description} />
+            </div>
           </div>
         </section>
       )}

@@ -8,6 +8,7 @@ import type { MentionUserDTO } from '@/lib/types'
 import { parseSocialVideo } from '@/lib/social-video'
 import { SocialVideoEmbed } from '../social-video-embed'
 import { cn } from '@/lib/utils'
+import { FormattedText } from '../formatted-text'
 
 /**
  * Professional message text rendering:
@@ -283,7 +284,7 @@ export function MessageText({
           // Unknown username (or not yet resolved) → literal text, never a fake link.
           return <span key={i}>@{seg.token}</span>
         }
-        return <span key={i}>{seg.text}</span>
+        return <FormattedText key={i} text={seg.text} />
       })}
       {firstVideo && (
         <div className="mt-2 w-full max-w-[min(100%,520px)]">
