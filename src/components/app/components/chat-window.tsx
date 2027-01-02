@@ -436,9 +436,9 @@ function MessageBubble({
           <ChatOrderCard order={message.order} isOwn={isOwn} onOpenProduct={onOpenProduct} />
         )}
         {message.content && (
-          <p className="whitespace-pre-wrap break-words text-sm leading-relaxed" dir="auto">
+          <div className="whitespace-pre-wrap break-words text-sm leading-relaxed" dir="auto">
             {highlightQuery?.trim() ? <HighlightedText text={message.content} query={highlightQuery} /> : <FormattedText text={message.content} />}
-          </p>
+          </div>
         )}
         <span
           className={cn(
