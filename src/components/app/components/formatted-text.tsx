@@ -101,6 +101,16 @@ export function FormattedText({ text, className, inline = false }: { text: strin
       flushParagraph(); flushList(); code = []
       continue
     }
+    const heading = line.match(/^\s{0,3}(#{1,3})\s+(.+?)\s*#*\s*$/)
+    if (heading) {
+      flushParagraph()
+      flushList()
+      const level = heading[1].length
+      const HeadingTag = level === 1 ? 'h1' : level === 2 ? 'h2' : 'h3'
+      const headingClass = level === 1 ? 'my-2 text-lg font-bold' : level === 2 ? 'my-1.5 text-base font-semibold' : 'my-1 text-sm font-semibold'
+      blocks.push(<HeadingTag key={`h-${blocks.length}`} className={headingClass}>{renderInline(heading[2], `h-${blocks.length}`)}</HeadingTag>)
+      continue
+    }
     const bullet = line.match(/^\s*[-*+]\s+(.+)$/)
     const numbered = line.match(/^\s*\d+[.)]\s+(.+)$/)
     if (bullet || numbered) {
@@ -131,5 +141,26 @@ export function FormattedText({ text, className, inline = false }: { text: strin
   if (code) blocks.push(<pre key={`c-${blocks.length}`} className="my-1.5 overflow-x-auto rounded-lg bg-muted/80 p-2 font-mono text-[0.9em]"><code>{code.join('\n')}</code></pre>)
   flushParagraph()
   flushList()
-  return inline ? <>{blocks.map((block, i) => <span key={i}>{i > 0 && <br />}{block}</span>)}</> : <div className={cn('whitespace-pre-wrap break-words', className)}>{blocks.map((block, i) => <div key={i}>{i > 0 && <br />}{block}</div>)}</div>
+  if (inline) {
+    // Inline contexts (e.g. post titles) must never contain block-level
+    // elements. Preserve line breaks while limiting output to safe inline nodes.
+    return (
+      <span className={className}>
+        {lines.map((line, index) => (
+          <span key={index}>
+            {index > 0 && <br />}
+            {renderInline(line, `inline-${index}`)}
+          </span>
+        ))}
+      </span>
+    )
+  }
+
+  return (
+    <div className={cn('whitespace-pre-wrap break-words', className)}>
+      {blocks.map((block, i) => (
+        <div key={i}>{i > 0 && <br />}{block}</div>
+      ))}
+    </div>
+  )
 }
