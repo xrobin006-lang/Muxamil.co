@@ -1,8 +1,6 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { cn } from '@/lib/utils'
-
 type InlineToken = { type: 'text' | 'bold' | 'italic' | 'strike' | 'code' | 'spoiler' | 'highlight' | 'underline'; value: string }
 
 const INLINE_MARKERS: Array<{ marker: string; type: InlineToken['type'] }> = [
@@ -157,7 +155,7 @@ export function FormattedText({ text, className, inline = false }: { text: strin
   }
 
   return (
-    <div className={cn('whitespace-pre-wrap break-words', className)}>
+    <div className={['whitespace-pre-wrap break-words', className].filter(Boolean).join(' ')}>
       {blocks.map((block, i) => (
         <div key={i}>{i > 0 && <br />}{block}</div>
       ))}
