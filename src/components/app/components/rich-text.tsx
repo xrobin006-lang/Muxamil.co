@@ -100,5 +100,5 @@ export function RichText({ text, className }: { text: string; className?: string
   })
   flushQuote()
   flushList()
-  return <span className={className}>{blocks}</span>
+  return <div className={className}>{blocks}</div>
 }
