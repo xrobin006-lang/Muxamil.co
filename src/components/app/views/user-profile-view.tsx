@@ -26,6 +26,7 @@ import { UserAvatar } from '../components/user-avatar'
 import { VerifiedBadge } from '../components/verified-badge'
 import { EmptyState } from '../components/empty-state'
 import { ProfileBanner } from '../components/profile-banner'
+import { FormattedText } from '../components/formatted-text'
 
 /** GET /api/users/[id] → the follow fields live INSIDE `user` (live-verified):
  *  followersCount, followingCount, isFollowing are siblings of isVerified. */
@@ -333,9 +334,9 @@ export default function UserProfileView({ userId }: { userId: string }) {
             </p>
 
             {user.bio && (
-              <p className="mt-3 whitespace-pre-wrap break-words text-[15px] leading-relaxed" dir="auto">
-                {user.bio}
-              </p>
+              <div className="mt-3 text-[15px] leading-relaxed" dir="auto">
+                <FormattedText text={user.bio} />
+              </div>
             )}
 
             {/* Follow stats — compact K/M/B formatting. Normal members show
@@ -401,9 +402,9 @@ export default function UserProfileView({ userId }: { userId: string }) {
                 {community.name}
               </p>
               {community.description && (
-                <p className="mt-1 line-clamp-2 text-sm leading-snug text-muted-foreground" dir="auto">
-                  {community.description}
-                </p>
+                <div className="mt-1 line-clamp-2 text-sm leading-snug text-muted-foreground" dir="auto">
+                  <FormattedText text={community.description} />
+                </div>
               )}
               <p className="mt-1.5 flex items-center gap-1.5 text-xs text-muted-foreground">
                 <UsersRound className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
