@@ -199,6 +199,22 @@ export default function AdminMessages({
 
   return (
     <div className="flex h-[calc(100dvh-190px)] min-h-0 flex-col overflow-hidden rounded-2xl border bg-card shadow-sm md:grid md:grid-cols-[minmax(280px,340px)_1fr] md:grid-rows-1">
+      <details className="col-span-full border-b bg-muted/30 px-3 py-2 text-xs">
+        <summary className="cursor-pointer select-none font-semibold text-muted-foreground">Admin guide · Text formatting codes</summary>
+        <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <p><code>*text*</code> → <strong>Bold</strong></p>
+          <p><code>_text_</code> → <em>Italic</em></p>
+          <p><code>~text~</code> or <code>~~text~~</code> → <del>Strikethrough</del></p>
+          <p><code>`text`</code> or <code>```text```</code> → <code>Monospace</code></p>
+          <p><code>&gt; text</code> → Quote block</p>
+          <p><code>- item</code> / <code>1. item</code> → Lists</p>
+          <p><code>||text||</code> → Spoiler (hover/focus to reveal)</p>
+          <p><code>==text==</code> → <mark>Highlight</mark></p>
+          <p><code>++text++</code> → <u>Underline</u></p>
+          <p><code>---</code> → Divider</p>
+        </div>
+        <p className="mt-2 text-muted-foreground">Only valid paired markers are formatted. HTML is never executed. This guide is visible only in Admin Chat.</p>
+      </details>
       {/* Conversations list */}
       <aside
         className={cn('flex min-h-0 flex-1 flex-col border-b md:border-b-0 md:border-r', selectedId && 'hidden md:flex')}
