@@ -270,33 +270,41 @@ export async function POST(req: NextRequest) {
     const dto = messageOut(created as unknown as MessageRow)
     if (order) dto.order = orderCard(order)
 
-    // Realtime + notifications (admin room always; the counterpart's user room).
-    await emitRealtime({ event: 'message:new', room: 'admin', payload: { ...dto, forAdmins: true } })
+    // Message persistence completes before fan-out. Independent realtime
+    // and notification work runs concurrently to avoid serial network waits.
+    const effects: Promise<unknown>[] = [
+      emitRealtime({ event: 'message:new', room: 'admin', payload: { ...dto, forAdmins: true } }),
+    ]
     if (user.role === 'admin') {
-      await emitRealtime({ event: 'message:new', room: `user:${conversation.user_id}`, payload: dto })
-      await notifyUser({
-        userId: conversation.user_id,
-        type: 'message',
-        message:
-          dto.messageType === 'audio'
-            ? 'You received a voice message.'
-            : dto.messageType === 'image'
-              ? 'You received a photo.'
-              : dto.messageType === 'file'
-                ? 'You received a file.'
-                : 'You received a new message.',
-        relatedId: dto.id,
-        actorId: user.id,
-      })
+      effects.push(
+        emitRealtime({ event: 'message:new', room: `user:${conversation.user_id}`, payload: dto }),
+        notifyUser({
+          userId: conversation.user_id,
+          type: 'message',
+          message:
+            dto.messageType === 'audio'
+              ? 'You received a voice message.'
+              : dto.messageType === 'image'
+                ? 'You received a photo.'
+                : dto.messageType === 'file'
+                  ? 'You received a file.'
+                  : 'You received a new message.',
+          relatedId: dto.id,
+          actorId: user.id,
+        }),
+      )
     } else {
-      await emitRealtime({ event: 'message:new', room: `user:${user.id}`, payload: dto })
-      await notifyAdmins({
-        type: 'message',
-        message: `${user.fullName} sent you a new message`,
-        relatedId: dto.id,
-        actorId: user.id,
-      })
+      effects.push(
+        emitRealtime({ event: 'message:new', room: `user:${user.id}`, payload: dto }),
+        notifyAdmins({
+          type: 'message',
+          message: `${user.fullName} sent you a new message`,
+          relatedId: dto.id,
+          actorId: user.id,
+        }),
+      )
     }
+    await Promise.all(effects)
 
     return ok({ message: dto })
   })

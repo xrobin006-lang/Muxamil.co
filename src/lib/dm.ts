@@ -295,6 +295,29 @@ export async function dmControlsFor(userId: string): Promise<DmControls> {
   return readControls((data as { appearance: Record<string, unknown> | null } | null)?.appearance)
 }
 
+/**
+ * Load multiple members' DM controls in one database request.
+ * The inbox uses this for peer block-state checks so conversation count does
+ * not turn into one profile query per conversation.
+ */
+export async function dmControlsForMany(userIds: string[]): Promise<Map<string, DmControls>> {
+  const ids = [...new Set(userIds.filter((id) => typeof id === 'string' && id.length > 0))]
+  const controlsById = new Map<string, DmControls>()
+  if (ids.length === 0) return controlsById
+
+  const { data, error } = await supabase
+    .from('mux_profiles')
+    .select('id,appearance')
+    .in('id', ids)
+    .limit(ids.length)
+  if (error) throw new Error(error.message)
+
+  for (const row of (data as { id: string; appearance: Record<string, unknown> | null }[] | null) ?? []) {
+    controlsById.set(row.id, readControls(row.appearance))
+  }
+  return controlsById
+}
+
 /** Merge-patch the caller's own chat controls into mux_profiles.appearance.
  *  Read-merge-write (same convention as displayed_followers): only the
  *  dm_* keys are replaced, every other appearance key is preserved. */
