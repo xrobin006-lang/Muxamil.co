@@ -69,6 +69,20 @@ function renderInline(input: string, keyPrefix: string): ReactNode[] {
 export function FormattedText({ text, className, inline = false }: { text: string; className?: string; inline?: boolean }) {
   if (!text) return null
   const lines = text.replace(/\r\n?/g, '\n').split('\n')
+  if (inline) {
+    // Inline contexts (e.g. titles and labels) must never contain block nodes.
+    return (
+      <span className={className}>
+        {lines.map((line, index) => (
+          <span key={index}>
+            {index > 0 && <br />}
+            {renderInline(line, `inline-${index}`)}
+          </span>
+        ))}
+      </span>
+    )
+  }
+
   const blocks: ReactNode[] = []
   let paragraph: string[] = []
   let list: { ordered: boolean; items: string[] } | null = null
@@ -139,21 +153,6 @@ export function FormattedText({ text, className, inline = false }: { text: strin
   if (code) blocks.push(<pre key={`c-${blocks.length}`} className="my-1.5 overflow-x-auto rounded-lg bg-muted/80 p-2 font-mono text-[0.9em]"><code>{code.join('\n')}</code></pre>)
   flushParagraph()
   flushList()
-  if (inline) {
-    // Inline contexts (e.g. post titles) must never contain block-level
-    // elements. Preserve line breaks while limiting output to safe inline nodes.
-    return (
-      <span className={className}>
-        {lines.map((line, index) => (
-          <span key={index}>
-            {index > 0 && <br />}
-            {renderInline(line, `inline-${index}`)}
-          </span>
-        ))}
-      </span>
-    )
-  }
-
   return (
     <div className={['whitespace-pre-wrap break-words', className].filter(Boolean).join(' ')}>
       {blocks.map((block, i) => (
