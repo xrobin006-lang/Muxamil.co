@@ -339,7 +339,7 @@ export function StatusViewer({ groups, startGroupIndex, startItem = 0, open, onC
               className="flex h-full w-full items-center justify-center p-8 text-center"
               style={{ backgroundColor: item.textBg || '#0f172a' }}
             >
-              <p
+              <div
                 dir="auto"
                 className={cn(
                   'max-w-lg whitespace-pre-wrap text-xl font-semibold leading-relaxed sm:text-2xl',
@@ -348,7 +348,7 @@ export function StatusViewer({ groups, startGroupIndex, startItem = 0, open, onC
                 style={{ textAlign: item.textAlign || 'center' }}
               >
                 <RichText text={item.text} />
-              </p>
+              </div>
             </div>
           )}
 
