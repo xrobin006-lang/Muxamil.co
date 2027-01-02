@@ -52,7 +52,7 @@ function Inline({ value }: { value: string }) {
           case 'strike': return <del key={key}>{token.value}</del>
           case 'underline': return <span key={key} className="underline underline-offset-2">{token.value}</span>
           case 'highlight': return <mark key={key} className="rounded-sm bg-yellow-200 px-0.5 text-inherit dark:bg-yellow-500/30">{token.value}</mark>
-          case 'spoiler': return <span key={key} className="rounded bg-foreground text-foreground transition-colors hover:bg-muted hover:text-foreground focus-within:bg-muted" title="Spoiler">{token.value}</span>
+          case 'spoiler': return <details key={key} className="inline"><summary className="inline cursor-pointer list-none rounded bg-foreground px-1 text-transparent select-none hover:bg-muted hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">Spoiler</summary><span className="ms-1">{token.value}</span></details>
           case 'code': return <code key={key} dir="ltr" className="rounded border bg-muted px-1 py-0.5 font-mono text-[0.9em]">{token.value}</code>
           default: return <React.Fragment key={key}>{token.value}</React.Fragment>
         }
