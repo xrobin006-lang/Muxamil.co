@@ -3,6 +3,7 @@
 import { ArrowRight, Package, ShoppingBag, Star } from 'lucide-react'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
+import { FormattedText } from './formatted-text'
 import { formatPrice } from '@/lib/store-format'
 import type { OrderCardDTO, ProductDTO } from '@/lib/types'
 
@@ -84,9 +85,9 @@ export function ProductCard({
           {product.name}
         </span>
         {product.shortDescription && (
-          <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground" dir="auto">
-            {product.shortDescription}
-          </p>
+          <div className="line-clamp-2 text-xs leading-relaxed text-muted-foreground" dir="auto">
+            <FormattedText text={product.shortDescription} inline />
+          </div>
         )}
         <span className="mt-auto flex items-center justify-between gap-2 pt-2.5">
           <span className="min-w-0 truncate text-sm font-bold tabular-nums text-foreground">
